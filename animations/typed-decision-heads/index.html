@@ -1,0 +1,1423 @@
+<!doctype html>
+<html lang="zh-Hant">
+<script>if(/[?&]embed=1\b/.test(location.search))document.documentElement.classList.add('embed')</script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>只輸出機率的 AI 怎麼做選擇題？</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=LXGW+WenKai+TC:wght@400;700&family=Noto+Sans+TC:wght@400;700&display=swap">
+<style>
+/* repo 轉教學動畫網頁｜通用骨架（黑板舞台）。新動畫只改「設定區」與「場景區」。 */
+:root{
+  --board:#23392f; --board-deep:#1a2b23; --frame:#6e4c31;
+  --chalk:#efe9d8; --chalk-dim:#a9b3a6;
+  --yellow:#f2c14e; --orange:#e8875b; --blue:#7fb6d9; --green:#8fd18a; --red:#e66a5c;
+  --font-chalk:"LXGW WenKai TC","Kaiti TC","DFKai-SB","BiauKai",serif;
+  --font-body:"Noto Sans TC","Microsoft JhengHei","PingFang TC",sans-serif;
+  color-scheme:dark;
+}
+html,body{background:var(--board-deep);color:var(--chalk)}
+body{margin:0;font-family:var(--font-body)}
+/* ===== 播放器版面公版（研習平台頁同一套規則）=====
+   1) 播放區 .player（標題列＋舞台＋字幕＋控制列）剛好佔一個視窗高；章節、延伸閱讀、出處在下方，往下捲才看到。
+   2) 舞台吃「扣掉標題列、字幕、控制列後的剩餘空間」：.stage-area 是容器查詢容器，.board 用 cqw／cqh 算出 16:9 最大尺寸並置中；
+      木框寬度只用 --bw 變數計入（SVG 本身維持 16:9），不得再用固定像素去扣高度。
+   3) 進度條列可收合（#toggleSeek），預設收起；收起時舞台自動變大。字幕至少預留兩行，段落切換時舞台不跳動。    4) 標註工具（手寫筆跡＋文字，.annoLayer 掛在 .board 內）：「標註工具 ▸／▾」（#toggleInk）收合一列工具列，預設收起；標註以段落為單位、只存在記憶體；?embed=1 不啟用。 */
+.wrap{max-width:1600px;margin:0 auto;padding-inline:16px;padding-bottom:28px;display:flex;flex-direction:column;gap:14px}
+.player{box-sizing:border-box;height:100vh;height:100dvh;padding-block:12px;display:flex;flex-direction:column;gap:10px;min-height:0}
+.player>header,.player>.controls{flex:none}
+.theater{flex:1 1 0;min-height:0;display:flex;flex-direction:column;gap:10px;align-items:center}
+.theater .caption{align-self:stretch;flex:none}
+.stage-area{flex:1 1 0;min-height:0;align-self:stretch;display:flex;align-items:center;justify-content:center;container-type:size}
+header{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:2px 16px}
+h1{font-family:var(--font-chalk);font-weight:700;font-size:clamp(1.3rem,2.6vw,1.9rem);margin:0}
+.sub{color:var(--chalk-dim);font-size:.95rem;margin:0}
+.board{--bw:14px;box-sizing:border-box;border:var(--bw) solid var(--frame);border-radius:6px;background:var(--board);box-shadow:inset 0 0 60px rgba(0,0,0,.45);flex:none;max-width:100%;
+  width:100%;width:min(100cqw, calc((100cqh - 2 * var(--bw)) * 16 / 9 + 2 * var(--bw)))}
+/* 全螢幕：theater 本身就是全螢幕元素，沿用同一套規則（舞台吃剩餘空間、字幕預留兩行；字幕字級與行高用 vh／vw） */
+.theater:fullscreen{background:var(--board-deep);gap:1.5vh;padding:2vh 2vw;box-sizing:border-box}
+.theater:fullscreen .caption{text-align:center;font-size:min(2.4vw,3.2vh);line-height:1.4;min-height:2.8em;max-width:100%}
+@media (max-width:640px){.board{--bw:8px}}
+/* 內嵌（?embed=1）：只留舞台與字幕，尺寸全用 vh，播放由外層 postMessage 控制（版面公版不套用） */
+html.embed body{padding:0;overflow:hidden}
+html.embed header,html.embed .controls,html.embed .chapters,html.embed .works,html.embed .note{display:none}
+html.embed .wrap{max-width:none;gap:0;padding:0}
+html.embed .player,html.embed .stage-area{display:contents}
+html.embed .stage-area{container-type:normal}
+html.embed .theater{flex:none;gap:1vh}
+html.embed .board{width:min(100%, calc(89vh * 16 / 9));border-width:1.4vh}
+html.embed .caption{font-size:2.6vh;line-height:1.4;min-height:3.8vh;text-align:center;padding:0 1vh;margin:0}
+.board svg{display:block;width:100%;height:auto;aspect-ratio:16/9}
+.caption{font-family:var(--font-chalk);text-align:center;font-size:clamp(1.05rem,2.2vw,1.45rem);line-height:1.5;min-height:3em;margin:0}
+.caption b{color:var(--yellow);font-weight:700}
+.controls{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px}
+#fs{margin-left:auto}
+button{font:inherit;font-size:.95rem;color:var(--chalk);background:transparent;border:1.5px solid var(--chalk-dim);border-radius:999px;padding:.4em 1em;cursor:pointer}
+button:hover{border-color:var(--yellow);color:var(--yellow)}
+button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid var(--yellow);outline-offset:2px}
+#play{min-width:5.5em;border-color:var(--yellow);color:var(--yellow)}
+#toggleSeek[aria-expanded="true"]{border-color:var(--yellow);color:var(--yellow)}
+/* 進度條列：獨佔 .controls 的第二列；黃色 6px 粗軌道畫在 #seekMarks（細線＝段落分界），上面疊透明的 range 與 16px 圓拇指 */
+.seekrow{display:flex;flex:1 0 100%;align-items:center;gap:12px}
+.seekrow[hidden]{display:none}
+#seekWrap{position:relative;flex:1 1 200px;min-width:120px;height:20px}
+#scrub{position:relative;z-index:1;-webkit-appearance:none;appearance:none;display:block;width:100%;height:20px;padding:0;margin:0;border:0;border-radius:0;background:transparent;cursor:pointer}
+#scrub::-webkit-slider-runnable-track{height:6px;background:transparent}
+#scrub::-moz-range-track{height:6px;border:0;background:transparent}
+#scrub::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;width:16px;height:16px;margin-top:-5px;border:2px solid var(--board-deep);border-radius:50%;background:var(--yellow)}
+#scrub::-moz-range-thumb{box-sizing:border-box;width:16px;height:16px;border:2px solid var(--board-deep);border-radius:50%;background:var(--yellow)}
+#seekMarks{position:absolute;left:8px;right:8px;top:7px;height:6px;border-radius:3px;overflow:hidden;background:var(--yellow);pointer-events:none}
+#seekMarks i{position:absolute;top:0;bottom:0;width:1px;background:var(--board-deep)}
+#time{flex:none;width:8.5em;text-align:right;font-variant-numeric:tabular-nums;color:var(--chalk-dim);font-size:.85rem}
+/* 標註工具（手寫筆跡＋文字）：標註層蓋在舞台上，平常 pointer-events:none，只有畫筆／文字啟用時才攔截；?embed=1 不建立 */
+.board{position:relative}
+.annoLayer{position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:2;--u:1px}
+.annoLayer canvas{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;background:none;border-radius:0;aspect-ratio:auto;box-shadow:none}
+.annoLayer canvas.on{pointer-events:auto;touch-action:none;cursor:crosshair}
+.annoLayer canvas.on.text-mode{cursor:text}
+.annoLabels{position:absolute;inset:0;pointer-events:none}
+.annoLabel{position:absolute;transform:translateY(-50%);font-family:var(--font-chalk,serif);font-size:calc(34 * var(--u));font-weight:700;line-height:1.25;padding:calc(4 * var(--u)) calc(14 * var(--u));background:rgba(26,43,35,.82);border:calc(2 * var(--u)) solid;border-radius:calc(10 * var(--u));white-space:pre-wrap;max-width:56%;word-break:break-word}
+.annoInput{position:absolute;transform:translateY(-50%);box-sizing:border-box;width:max(180px,32%);max-width:92%;font-family:var(--font-chalk,serif);font-size:max(16px,calc(30 * var(--u)));font-weight:700;pointer-events:auto;background:rgba(26,43,35,.95);border:2px dashed var(--yellow,#f2c14e);color:var(--chalk,#efe9d8)}
+.annoInput[hidden]{display:none}
+#toggleInk[aria-expanded="true"]{border-color:var(--yellow,#f2c14e);color:var(--yellow,#f2c14e)}
+/* 工具列：獨佔 .controls 的一整列 */
+.annoRow{display:flex;flex:1 0 100%;flex-wrap:wrap;align-items:center;gap:8px 10px}
+.annoRow[hidden]{display:none}
+.annoSwatches{display:inline-flex;align-items:center;gap:8px}
+.annoSwatch{width:26px;height:26px;border-radius:50%;padding:0;border:2px solid transparent}
+.annoSwatch[aria-pressed="true"]{border-color:#fff;outline:2px solid var(--board-deep,var(--bg,#1a2b23))}
+.annoRow button[aria-pressed="true"]:not(.annoSwatch){border-color:var(--yellow,#f2c14e);color:var(--board-deep,#1a2b23);background:var(--yellow,#f2c14e)}
+.chapters{display:flex;flex-wrap:wrap;gap:6px;padding:0;margin:0;list-style:none}
+.chapters button{font-size:.85rem;padding:.25em .8em;border-color:rgba(239,233,216,.25);color:var(--chalk-dim)}
+.chapters button[aria-current="true"]{border-color:var(--yellow);color:var(--yellow)}
+.note{color:var(--chalk-dim);font-size:.85rem;margin:0}
+.works h2{font-family:var(--font-chalk);font-size:1.15rem;margin:0 0 6px;color:var(--yellow)}
+.works ul{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:8px 16px}
+.works a{color:var(--chalk);text-underline-offset:3px}
+.works span{display:block;color:var(--chalk-dim);font-size:.85rem}
+.t-chalk{font-family:var(--font-chalk);fill:var(--chalk)}
+.t-body{font-family:var(--font-body);fill:var(--chalk)}
+</style>
+
+<div class="wrap">
+  <section class="player" aria-label="動畫播放器">
+    <header>
+      <h1 id="title"></h1>
+      <p class="sub" id="subtitle"></p>
+    </header>
+    <div class="theater" id="theater">
+      <div class="stage-area"><div class="board"><svg id="stage" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid meet" role="img"></svg></div></div>
+      <p class="caption" id="caption" aria-live="polite"></p>
+    </div>
+    <div class="controls">
+      <button id="prev" type="button">上一段</button>
+      <button id="play" type="button">播放</button>
+      <button id="next" type="button">下一段</button>
+      <button id="toggleSeek" type="button" aria-expanded="false" aria-controls="seekrow">進度條 ▸</button>
+      <button id="fs" type="button">全螢幕</button>
+      <div class="seekrow" id="seekrow" hidden>
+        <div id="seekWrap">
+          <input id="scrub" type="range" min="0" max="1" step="0.05" value="0" aria-label="時間軸">
+          <div id="seekMarks" aria-hidden="true"></div>
+        </div>
+        <span id="time"></span>
+      </div>
+    </div>
+  </section>
+  <ul class="chapters" id="chapters"></ul>
+  <section class="works" aria-labelledby="works-h"><h2 id="works-h">延伸閱讀</h2><ul id="works"></ul></section>
+  <p class="note" id="note"></p>
+</div>
+
+<script>
+'use strict';
+// ===================== 設定區（段落與字幕由 timing.json 注入）=====================
+// ===== 教學動畫共用圖形（不得與範本播放器或工具重名）=====
+const C = { yellow: 'var(--yellow)', blue: 'var(--blue)', green: 'var(--green)', red: 'var(--red)', orange: 'var(--orange)', purple: '#b9a3e3', chalk: 'var(--chalk)', dim: 'var(--chalk-dim)', deep: 'var(--board-deep)' };
+function arrow(x1, y1, x2, y2, color = C.dim, op = 1, both = false, k = 1, dash = '') {
+  const ex = lerp(x1, x2, k), ey = lerp(y1, y2, k);
+  const ang = Math.atan2(y2 - y1, x2 - x1), h = 16;
+  const head = (x, y, a) => `<polygon points="${x},${y} ${x - h * Math.cos(a - 0.45)},${y - h * Math.sin(a - 0.45)} ${x - h * Math.cos(a + 0.45)},${y - h * Math.sin(a + 0.45)}" fill="${color}"/>`;
+  let g = `<g opacity="${op}"><line x1="${x1}" y1="${y1}" x2="${ex}" y2="${ey}" stroke="${color}" stroke-width="4" stroke-linecap="round"${dash ? ` stroke-dasharray="${dash}"` : ''}/>`;
+  if (k >= 0.99) { g += head(x2, y2, ang); if (both) g += head(x1, y1, ang + Math.PI); }
+  return g + '</g>';
+}
+// 曲線箭頭：二次貝茲，k 為繪製進度（以 dasharray 截斷）
+function curve(x1, y1, cx, cy, x2, y2, color = C.dim, op = 1, k = 1, label = '', lx = 0, ly = 0) {
+  const len = 1400;
+  let g = `<g opacity="${op}"><path d="M${x1} ${y1} Q${cx} ${cy} ${x2} ${y2}" fill="none" stroke="${color}" stroke-width="4" stroke-dasharray="10 9" pathLength="${len}" style="stroke-dashoffset:0"/>`;
+  if (k < 0.99) g = `<g opacity="${op}"><path d="M${x1} ${y1} Q${cx} ${cy} ${x2} ${y2}" fill="none" stroke="${color}" stroke-width="4" pathLength="${len}" stroke-dasharray="${(len * k).toFixed(1)} ${len}"/>`;
+  else {
+    const a = Math.atan2(y2 - cy, x2 - cx), h = 16;
+    g += `<polygon points="${x2},${y2} ${x2 - h * Math.cos(a - 0.45)},${y2 - h * Math.sin(a - 0.45)} ${x2 - h * Math.cos(a + 0.45)},${y2 - h * Math.sin(a + 0.45)}" fill="${color}"/>`;
+  }
+  if (label) g += txt(lx, ly, label, { c: 't-body', s: 24, f: color, o: k >= 0.99 ? 1 : 0 });
+  return g + '</g>';
+}
+function hframe(x, y, w, h, op, label = '', color = C.yellow, glow = 0, size = 32) {
+  return `<g opacity="${op}"><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="26" fill="rgba(242,193,78,${0.04 + 0.08 * glow})" stroke="${color}" stroke-width="${4 + 2 * glow}" stroke-dasharray="16 12"/>` +
+    (label ? txt(x + 26, y + 44, label, { s: size, w: 1, f: color }) : '') + '</g>';
+}
+function card(x, y, W, h, op, lines, color = C.chalk) {
+  // lines: [[文字, 字級, 顏色, 粗體, 字型類別, 置中]]，依序往下排
+  let g = `<g opacity="${op}">${box(x, y, W, h, color, 1, C.deep)}`;
+  let yy = y + 14;
+  for (const [s, size = 28, f = C.chalk, bold = false, c = 't-chalk', cx = false] of lines) {
+    yy += size * 1.25;
+    g += txt(cx ? x + W / 2 : x + 24, yy, s, { s: size, f, w: bold, c, a: cx ? 'middle' : 'start' });
+    yy += size * 0.3;
+  }
+  return g + '</g>';
+}
+function ccard(x, y, w, h, op, title, sub, color = C.chalk, tsize = 32, ssize = 24) {
+  return `<g opacity="${op}">${box(x, y, w, h, color, 1, C.deep)}` +
+    txt(x + w / 2, y + h / 2 + (sub ? -6 : tsize * 0.35), title, { a: 'middle', s: tsize, w: 1, f: color }) +
+    (sub ? txt(x + w / 2, y + h / 2 + ssize + 8, sub, { a: 'middle', c: 't-body', s: ssize, f: C.dim }) : '') + '</g>';
+}
+function chip(x, y, w, label, op, color = C.chalk, size = 26, h = 58) {
+  return `<g opacity="${op}">${box(x, y, w, h, color, 1, C.deep)}${txt(x + w / 2, y + h / 2 + size * 0.36, label, { a: 'middle', s: size, f: color })}</g>`;
+}
+function tick(x, y, s, op, color = C.green) {
+  return `<path d="M${x - s} ${y} L${x - s / 3} ${y + s * 0.7} L${x + s} ${y - s * 0.8}" fill="none" stroke="${color}" stroke-width="10" stroke-linecap="round" stroke-linejoin="round" opacity="${op}"/>`;
+}
+function cross(x, y, s, op, color = C.red) {
+  return `<g opacity="${op}" stroke="${color}" stroke-width="12" stroke-linecap="round"><line x1="${x - s}" y1="${y - s}" x2="${x + s}" y2="${y + s}"/><line x1="${x + s}" y1="${y - s}" x2="${x - s}" y2="${y + s}"/></g>`;
+}
+function dot(x, y, r, color, op = 1) { return `<circle cx="${x}" cy="${y}" r="${r}" fill="${color}" opacity="${op}"/>`; }
+function underline(x1, x2, y, k, color = C.yellow, op = 1) { return `<line x1="${x1}" y1="${y}" x2="${lerp(x1, x2, k)}" y2="${y}" stroke="${color}" stroke-width="4" opacity="${op}"/>`; }
+// 依進度逐一出現：第 i 個元素在 t0 + i*step 開始、花 dur 秒
+const stagger = (u, t0, i, step = 0.6, dur = 0.7) => ease(P(u, t0 + i * step, t0 + i * step + dur));
+
+// 只輸出機率的 AI 怎麼做選擇題？——型別化判斷模型（第二版場景檔：META＋s1…s20＋動手試試；段落、秒數、字幕在 timing.json）
+// 第二版：先畫一般 LLM 的架構，再在同一張圖上標出這篇論文改了哪四處，之後逐一講；第一版備份在 workspace/typed-decision-visual/v1-backup/
+const META = {
+  title: '只輸出機率的 AI 怎麼做選擇題？',
+  subtitle: '20 段・約 3 分 24 秒・可停在任一段解說；播放區下方有「動手試試」',
+  ariaLabel: '教學動畫：說明型別化判斷模型。先畫出一般 LLM 的架構：字塊帶著一串數字由下往上穿過很多層，每層有注意力與 MLP，最上面的輸出層一個字一個字寫。再在同一張圖上標出這篇論文改了四處：原本的骨幹旋鈕全部鎖住，在注意力與 MLP 旁邊外加小外掛，最上面新接讀出頭，另外兩處不是層的改變是輸入的排法與訓練後的校準。之後逐一說明：讀出頭只讀題目與選項最後一個字的狀態，畫成箭頭，以方向一致度計作比喻說明夾角餘弦，乘上縮放值 s 後只在同一題的選項之間做 softmax；比較一次讀完與每題重讀、校準溫度、五種讀出頭與骨幹大小的結果，最後列出順序代價與使用條件。',
+  note: '出處：arXiv:2611.15592v5，Rastogi, R., & Saravia, E.（2026）〈Small heads, strong decisions: A controlled study of typed-decision models〉https://arxiv.org/abs/2611.15592 。背包評論為論文圖 4 的例子；第 1、2 段的一般 LLM 結構與第 4、7、14、16、17、18 段標「一般 LLM」的對照列屬一般背景知識，不是本論文的內容（第 9 段對照的是兩種訓練策略，不是一般 LLM 本身，27B 全部權重都訓練依論文），圖中只展開一層、其餘摺起來，層數論文沒寫所以不標；方向一致度計、老師改考卷、氣象預報、旋鈕為比喻；第 2 段的候選字與機率數字、第 4 段一般 LLM 的示範句與機率數字都是自編示意；箭頭角度、s 值與溫度值也是示意，第 13、14、16 段的餘弦、分數與機率由這些角度與數值真的算出。「決策頭」是有人對讀出頭（head）的另一種譯法。鍵盤：空白鍵播放／暫停，左右方向鍵切換段落，F 鍵全螢幕。畫面只由時間決定。',
+  works: [
+    ['Small heads, strong decisions', 'Rastogi & Saravia，2026（arXiv:2611.15592v5）', 'https://arxiv.org/abs/2611.15592'],
+  ],
+};
+
+// ===== 本動畫的輔助圖形（一律以 tdh 開頭，避免與範本與共用圖形重名）=====
+const tdhk = (u, a, d = 0.7) => ease(P(u, a, a + d));
+let TDH_TR = 1540; // 標籤右緣；有右上角縮圖的段落由 tdhWrap 改成 1360
+const TDH_INK = '#1a2b23';
+const TDH_S = 10; // s 的初值（示意）
+const TDH_Q = 75; // 題目箭頭角度（示意）
+// 單選題四個選項；角度是示意，餘弦、分數、機率由角度真的算出
+const TDH_OPTS = [
+  { n: '產品品質', ang: 29, col: C.green },
+  { n: '價格', ang: 132, col: C.orange },
+  { n: '客服', ang: -5, col: C.blue },
+  { n: '配送', ang: 185, col: C.purple },
+];
+const tdhCos = (a, b) => Math.cos((a - b) * Math.PI / 180);
+const tdhSoftmax = (xs) => { const m = Math.max(...xs), e = xs.map((x) => Math.exp(x - m)), s = e.reduce((a, b) => a + b, 0); return e.map((v) => v / s); };
+const tdhNum = (v, d = 2) => { const s = Math.abs(v).toFixed(d); return (v < 0 && Number(s) !== 0 ? '−' : '') + s; };
+const tdhAngDiff = (a, b) => { let d = ((a - b) % 360 + 360) % 360; return d > 180 ? 360 - d : d; };
+const TDH_COS = TDH_OPTS.map((o) => tdhCos(TDH_Q, o.ang));
+const TDH_SC = TDH_COS.map((c) => TDH_S * c);
+const TDH_P = tdhSoftmax(TDH_SC);
+const TDH_T = 2.0; // 溫度（示意）
+const TDH_P2 = tdhSoftmax(TDH_SC.map((x) => x / TDH_T));
+const tdhPct = (p) => (p * 100).toFixed(1) + '%';
+
+function tdhTag(op, label = '比喻', color = C.orange, w = 160) {
+  return `<g opacity="${op}">${box(TDH_TR - w, 56, w, 60, color, 1, C.deep)}${txt(TDH_TR - w / 2, 98, label, { a: 'middle', s: 30, w: 1, f: color })}</g>`;
+}
+// 向量箭頭（數學角度，逆時針為正）；k＝長出進度
+function tdhArrow(deg, len, col, op, k, w, ox, oy) {
+  const a = deg * Math.PI / 180, L = len * k;
+  const x2 = ox + L * Math.cos(a), y2 = oy - L * Math.sin(a), sa = Math.atan2(y2 - oy, x2 - ox), h = 20;
+  const pt = (d) => `${(x2 - h * Math.cos(sa + d)).toFixed(1)},${(y2 - h * Math.sin(sa + d)).toFixed(1)}`;
+  const ls = Math.max(L - 14, 0);
+  return `<g opacity="${op.toFixed(3)}"><line x1="${ox}" y1="${oy}" x2="${(ox + ls * Math.cos(a)).toFixed(1)}" y2="${(oy - ls * Math.sin(a)).toFixed(1)}" stroke="${col}" stroke-width="${w}" stroke-linecap="round"/>` +
+    (L > 30 ? `<polygon points="${x2.toFixed(1)},${y2.toFixed(1)} ${pt(0.42)} ${pt(-0.42)}" fill="${col}"/>` : '') + '</g>';
+}
+// 並排直條：items＝[{l 標籤, v 數值, t 柱頂文字, col}]；縱軸從 0 起；k＝成長進度、lop＝柱頂文字透明度
+function tdhBars(items, cx0, step, base, scale, bw, k, lop, lsize = 26) {
+  let g = '';
+  items.forEach((it, i) => {
+    const cx = cx0 + i * step, h = it.v * scale * k, top = base - h;
+    if (h > 0.5) g += `<rect x="${cx - bw / 2}" y="${top.toFixed(1)}" width="${bw}" height="${h.toFixed(1)}" rx="6" fill="${it.col}"/>`;
+    g += txt(cx, top - 14, it.t, { a: 'middle', s: 28, w: 1, f: it.col, o: lop });
+    g += txt(cx, base + 40, it.l, { a: 'middle', s: lsize, f: C.chalk });
+  });
+  return g;
+}
+// 縱軸（0 起）：x＝軸線位置，ticks＝[[數值, 標籤]]
+function tdhAxis(x, x1, base, scale, ticks, op = 1) {
+  let g = `<g opacity="${op.toFixed(3)}"><line x1="${x}" y1="${base}" x2="${x1}" y2="${base}" stroke="${C.dim}" stroke-width="3"/><line x1="${x}" y1="${base}" x2="${x}" y2="${base - ticks[ticks.length - 1][0] * scale}" stroke="${C.dim}" stroke-width="3"/>`;
+  ticks.forEach(([v, l]) => { g += `<line x1="${x - 10}" y1="${base - v * scale}" x2="${x}" y2="${base - v * scale}" stroke="${C.dim}" stroke-width="3"/>` + txt(x - 16, base - v * scale + 8, l, { a: 'end', c: 't-body', s: 22, f: C.dim }); });
+  return g + '</g>';
+}
+const tdhPanel = (x, y, w, h, op) => `<g opacity="${op.toFixed(3)}">${box(x, y, w, h, C.dim, 1, 'rgba(0,0,0,.14)')}</g>`;
+
+// 一段提示詞裡的小方塊；mark＝是否把最後一個字框起來（hi＝框的亮度 0–1）
+function tdhTok(x, y, label, op, mark, hi, col = C.chalk) {
+  const ch = [...label], n = ch.length, W = n * 26 + (mark ? 46 : 40);
+  let g = `<g opacity="${op.toFixed(3)}">${box(x, y, W, 58, col, 1, C.deep)}`;
+  if (!mark) return { w: W, svg: g + txt(x + W / 2, y + 40, label, { a: 'middle', s: 26, f: col }) + '</g>' };
+  const rest = ch.slice(0, -1).join(''), lx = x + 26 + (n - 1) * 26;
+  g += txt(x + 20, y + 40, rest, { s: 26, f: col }).replace('<text ', `<text textLength="${(n - 1) * 26}" lengthAdjust="spacingAndGlyphs" `);
+  g += `<rect x="${lx - 1}" y="${y + 10}" width="28" height="40" rx="6" fill="rgba(242,193,78,${(0.1 + 0.5 * hi).toFixed(3)})" stroke="${C.yellow}" stroke-width="${(2 + 2 * hi).toFixed(1)}"/>`;
+  g += txt(lx + 13, y + 40, ch[n - 1], { a: 'middle', s: 26, w: 1, f: C.yellow });
+  return { w: W, cx: lx + 13, svg: g + '</g>' };
+}
+
+// ---------- 三道題（第 1、2 段共用） ----------
+const TDH_PAN = [
+  { x: 80, w: 560, title: '評論主要在講什麼？', kind: '單選題', items: [['客服', 3], ['配送', 2], ['價格', 15], ['產品品質', 80]], chipW: 128, step: 136, barW: 76, listW: 260 },
+  { x: 664, w: 480, title: '整體有多正面？', kind: '評分題（0 到 4 分）', items: [['0', 10], ['1', 45], ['2', 30], ['3', 12], ['4', 3]], chipW: 76, step: 92, barW: 56, listW: 200 },
+  { x: 1168, w: 352, title: '有沒有要求退款？', kind: '是非題', items: [['是', 92], ['否', 8]], chipW: 110, step: 150, barW: 80, listW: 200 },
+];
+
+// ---------- s1 三道選擇題 ----------
+function tdh1(u) {
+  let g = head(u, '這篇要做的事', '三道選擇題') + tdhTag(tdhk(u, 0.5), '論文圖 4 的例子', C.blue, 360);
+  const co = tdhk(u, 0.3, 0.8);
+  g += `<g opacity="${co.toFixed(3)}">${box(80, 190, 1440, 112, C.chalk, 1, C.deep)}</g>`;
+  g += txt(108, 228, '一則背包評論', { c: 't-body', s: 24, f: C.dim, o: co });
+  g += txt(108, 278, '「背包很好看，但正常使用一週後一條背帶就裂了；花 80 美元應該有更好的縫線；我想要退款。」', { s: 28, w: 1, o: co });
+  TDH_PAN.forEach((p, pi) => {
+    const t0 = 1.6 + pi * 1.5, po = tdhk(u, t0, 0.6);
+    g += tdhPanel(p.x, 330, p.w, 470, po);
+    g += txt(p.x + 24, 378, p.title, { s: 30, w: 1, o: po });
+    g += txt(p.x + 24, 414, p.kind, { c: 't-body', s: 24, f: C.yellow, o: po });
+    p.items.forEach(([l], i) => {
+      g += chip(p.x + (p.w - p.listW) / 2, 440 + i * 68, p.listW, l, tdhk(u, t0 + 0.4 + i * 0.25, 0.5), C.chalk, 26, 56);
+    });
+  });
+  g += txt(80, 836, '每一題都有固定的選項：是非、單選、評分，共三種題型', { s: 28, w: 1, f: C.yellow, o: tdhk(u, 7.0, 0.8) });
+  return g;
+}
+
+// ---------- s2 只輸出機率 ----------
+function tdh2(u) {
+  let g = head(u, '這篇要做的事', '只輸出機率') + tdhTag(tdhk(u, 0.5), '示意：機率數字', C.orange, 330);
+  // 左右對照：一般 LLM 寫一句話（灰）vs 這篇每個選項一個機率（黃）
+  const lo = tdhk(u, 0.3, 0.8), ro = tdhk(u, 1.0, 0.8);
+  g += `<g opacity="${lo.toFixed(3)}">${box(80, 186, 700, 128, C.dim, 1, 'rgba(0,0,0,.14)')}</g>`;
+  g += txt(106, 232, '一般 LLM：寫出一句話回答（示意）', { s: 30, w: 1, f: C.dim, o: lo });
+  g += txt(106, 284, '「這則評論主要在講產品品質……」', { s: 28, f: C.dim, o: lo });
+  g += `<g opacity="${ro.toFixed(3)}">${box(820, 186, 700, 128, C.yellow, 1, 'rgba(242,193,78,.08)')}</g>`;
+  g += txt(846, 232, '這篇：每個選項一個機率', { s: 32, w: 1, f: C.yellow, o: ro });
+  g += txt(846, 284, '不寫字；同一題的機率加起來是 100%', { s: 26, f: C.chalk, o: tdhk(u, 6.2, 0.8) });
+  TDH_PAN.forEach((p, pi) => {
+    const po = tdhk(u, 0.3, 0.7), k = tdhk(u, 1.4 + pi * 0.7, 1.8), lop = tdhk(u, 3.4 + pi * 0.7, 0.6);
+    const hiOp = tdhk(u, 5.2, 0.8);
+    g += tdhPanel(p.x, 330, p.w, 510, po);
+    g += txt(p.x + 24, 378, p.title, { s: 30, w: 1, o: po });
+    g += txt(p.x + 24, 414, p.kind, { c: 't-body', s: 24, f: C.yellow, o: po });
+    const n = p.items.length, cx0 = p.x + p.w / 2 - (n - 1) * p.step / 2, mx = Math.max(...p.items.map((x) => x[1]));
+    g += `<line x1="${p.x + 20}" y1="750" x2="${p.x + p.w - 20}" y2="750" stroke="${C.dim}" stroke-width="3" opacity="${po.toFixed(3)}"/>`;
+    const items = p.items.map(([l, v]) => ({ l, v: v / 100, t: v + '%', col: v === mx ? C.yellow : C.dim }));
+    items.forEach((it, i) => { g += chip(cx0 + i * p.step - p.chipW / 2, 774, p.chipW, it.l, po, C.chalk, 26, 56); });
+    // 只畫直條與柱頂數字（選項名稱已在下方方塊內）
+    items.forEach((it, i) => {
+      const cx = cx0 + i * p.step, h = it.v * 300 * k, top = 750 - h;
+      if (h > 0.5) g += `<rect x="${cx - p.barW / 2}" y="${top.toFixed(1)}" width="${p.barW}" height="${h.toFixed(1)}" rx="6" fill="${it.col}" opacity="${it.col === C.yellow ? 1 : 0.85}"/>`;
+      g += txt(cx, top - 14, it.t, { a: 'middle', s: 28, w: 1, f: it.col, o: lop });
+    });
+  });
+  return g;
+}
+
+// ---------- 讀一次，取最後一個字（由下往上，與架構圖方向一致）----------
+function tdh3(u) {
+  let g = head(u, '③ 讀出頭', '讀一次，取最後一個字');
+  const ty = 760, hi = tdhk(u, 6.2, 0.8), lineOp = tdhk(u, 6.6, 0.8);
+  g += txt(80, 856, '排法 A 同一段提示詞：文字放最前面，題目和選項接在後面', { c: 't-body', s: 24, f: C.yellow, o: tdhk(u, 0.2, 0.7) });
+  const specs = [
+    ['背包評論全文', false, C.dim], ['題目：評論主要在講什麼？', true, C.chalk], ['客服', true, C.blue], ['配送', true, C.purple], ['價格', true, C.orange], ['產品品質', true, C.green],
+  ];
+  const dots = [['題目', C.yellow], ['客服', C.blue], ['配送', C.purple], ['價格', C.orange], ['產品品質', C.green]];
+  // 骨幹：灰色＋鎖頭（原本的、沒改）；整段文字只讀一次
+  const bo = tdhk(u, 3.0, 0.8), prog = ease(P(u, 3.6, 6.0));
+  let lines = '', marks = '', x = 80, di = 0;
+  specs.forEach(([lab, mark, col], i) => {
+    const op = tdhk(u, 0.5 + i * 0.4, 0.5);
+    const t = tdhTok(x, ty, lab, op, mark, hi, col);
+    marks += t.svg;
+    if (mark) {
+      const [dl, dc] = dots[di++];
+      const k1 = tdhk(u, 6.6, 0.7), k2 = tdhk(u, 7.3, 0.9);
+      // 進入骨幹：從提示詞往上到骨幹下緣；離開骨幹：從骨幹上緣往上到小圓點
+      lines += `<line x1="${t.cx}" y1="${ty - 6}" x2="${t.cx}" y2="${lerp(ty - 6, 626, k1).toFixed(1)}" stroke="${C.green}" stroke-width="3" stroke-dasharray="8 8" opacity="${(0.9 * lineOp).toFixed(3)}"/>`;
+      lines += `<line x1="${t.cx}" y1="474" x2="${t.cx}" y2="${lerp(474, 392, k2).toFixed(1)}" stroke="${C.green}" stroke-width="3" stroke-dasharray="8 8" opacity="${(0.9 * lineOp).toFixed(3)}"/>`;
+      const so = tdhk(u, 8.2 + di * 0.2, 0.5);
+      g += dot(t.cx, 376, 16, dc, so);
+      g += txt(t.cx, 334, dl, { a: 'middle', s: 26, w: 1, f: dc, o: so });
+    }
+    x += t.w + (i === 0 ? 20 : 14);
+  });
+  g += lines;
+  g += `<g opacity="${bo.toFixed(3)}"><rect x="80" y="480" width="1320" height="146" rx="18" fill="rgba(0,0,0,.2)" stroke="${C.dim}" stroke-width="4"/>` +
+    txt(116, 540, '骨幹：整段文字只讀一次', { s: 36, w: 1, f: C.dim }) +
+    `<rect x="116" y="574" width="1248" height="12" rx="6" fill="rgba(239,233,216,.14)"/><rect x="116" y="574" width="${(1248 * prog).toFixed(1)}" height="12" rx="6" fill="${C.dim}"/>` +
+    `<rect x="1330" y="520" width="40" height="30" rx="5" fill="${C.dim}"/><path d="M1340,520 v-12 a10,10 0 0 1 20,0 v12" fill="none" stroke="${C.dim}" stroke-width="5"/>` +
+    `</g>`;
+  g += marks;
+  g += txt(1196, ty + 40, '黃框＝每一段的最後一個字', { s: 26, w: 1, f: C.yellow, o: tdhk(u, 6.0, 0.8) });
+  g += txt(80, 232, '只取「最後一個字」在最後一層的狀態', { s: 40, w: 1, f: C.yellow, o: tdhk(u, 9.4, 0.8) });
+  g += txt(80, 274, '每個狀態是一串數字；最後一個字讀過前面全部，所以取它', { c: 't-body', s: 26, f: C.dim, o: tdhk(u, 10.4, 0.8) });
+  return g;
+}
+
+// ---------- s4 變成箭頭 ----------
+const TDH_O = [420, 590];
+function tdhGauge(cx, cy, R, v, op) {
+  let g = `<g opacity="${op.toFixed(3)}">`;
+  g += `<path d="M${cx - R} ${cy} A${R} ${R} 0 0 1 ${cx} ${cy - R}" fill="none" stroke="${C.red}" stroke-width="10" opacity="0.55"/>`;
+  g += `<path d="M${cx} ${cy - R} A${R} ${R} 0 0 1 ${cx + R} ${cy}" fill="none" stroke="${C.green}" stroke-width="10" opacity="0.7"/>`;
+  [[-1, '−1'], [-0.5, '−0.5'], [0, '0'], [0.5, '0.5'], [1, '1']].forEach(([t, l]) => {
+    const a = (1 - t) * Math.PI / 2, c = Math.cos(a), s = Math.sin(a);
+    g += `<line x1="${(cx + R * c).toFixed(1)}" y1="${(cy - R * s).toFixed(1)}" x2="${(cx + (R - 26) * c).toFixed(1)}" y2="${(cy - (R - 26) * s).toFixed(1)}" stroke="${C.chalk}" stroke-width="4"/>`;
+    const lx = cx + (R + 40) * c, ly = cy - (R + 40) * s;
+    g += txt(lx, t === 0 ? ly - 4 : (t === -1 || t === 1 ? cy + 44 : ly + 8), l, { a: 'middle', s: 26, w: 1, f: C.chalk });
+  });
+  const a = (1 - v) * Math.PI / 2;
+  g += `<line x1="${cx}" y1="${cy}" x2="${(cx + (R - 44) * Math.cos(a)).toFixed(1)}" y2="${(cy - (R - 44) * Math.sin(a)).toFixed(1)}" stroke="${C.yellow}" stroke-width="9" stroke-linecap="round"/>`;
+  g += `<circle cx="${cx}" cy="${cy}" r="15" fill="${C.yellow}"/>`;
+  return g + '</g>';
+}
+function tdhLabelAt(tipX, tipY, deg, name, col, op, bold = 1) {
+  const c = Math.cos(deg * Math.PI / 180), s = Math.sin(deg * Math.PI / 180);
+  if (Math.abs(c) < 0.4) return txt(tipX, tipY + (s > 0 ? -20 : 44), name, { a: 'middle', s: 28, w: bold, f: col, o: op });
+  return txt(tipX + (c > 0 ? 18 : -18), tipY + 9, name, { a: c > 0 ? 'start' : 'end', s: 28, w: bold, f: col, o: op });
+}
+function tdh4(u) {
+  let g = head(u, '③ 讀出頭', '變成箭頭') + tdhTag(tdhk(u, 0.5), '比喻', C.orange, 160);
+  const po = tdhk(u, 0.3, 0.8), [ox, oy] = TDH_O;
+  g += `<g opacity="${po.toFixed(3)}">${box(90, 200, 690, 600, C.dim, 1, 'rgba(0,0,0,.12)')}</g>`;
+  g += txt(114, 744, '示意：箭頭角度是示意；', { c: 't-body', s: 24, f: C.dim, o: po });
+  g += txt(114, 778, '投影後實際是 256 維，這裡只畫 2 維', { c: 't-body', s: 24, f: C.dim, o: po });
+  g += dot(ox, oy, 8, C.dim, po);
+  const T0 = 5.4, D = 1.65, idx = u < T0 ? -1 : Math.min(3, Math.floor((u - T0) / D));
+  const kq = tdhk(u, 0.8, 1.3);
+  g += tdhArrow(TDH_Q, 300, C.yellow, kq, kq, 6, ox, oy);
+  const qtip = [ox + 300 * Math.cos(TDH_Q * Math.PI / 180), oy - 300 * Math.sin(TDH_Q * Math.PI / 180)];
+  g += tdhLabelAt(qtip[0], qtip[1], TDH_Q, '題目', C.yellow, tdhk(u, 1.9, 0.5));
+  TDH_OPTS.forEach((o, i) => {
+    const k = tdhk(u, 2.2 + i * 0.5, 0.8), on = i === idx;
+    const op = idx < 0 ? 1 : (on ? 1 : 0.5);
+    g += tdhArrow(o.ang, 250, o.col, op, k, on ? 9 : 5, ox, oy);
+    const tip = [ox + 250 * Math.cos(o.ang * Math.PI / 180), oy - 250 * Math.sin(o.ang * Math.PI / 180)];
+    g += tdhLabelAt(tip[0], tip[1], o.ang, o.n, o.col, tdhk(u, 2.9 + i * 0.5, 0.5) * op);
+  });
+  // 夾角弧線
+  if (idx >= 0) {
+    const o = TDH_OPTS[idx], d = ((o.ang - TDH_Q + 540) % 360) - 180, r = 96, ca = tdhk(u, T0 + idx * D, 0.5);
+    const p = (a) => `${(ox + r * Math.cos(a * Math.PI / 180)).toFixed(1)} ${(oy - r * Math.sin(a * Math.PI / 180)).toFixed(1)}`;
+    g += `<path d="M${p(TDH_Q)} A${r} ${r} 0 0 ${d > 0 ? 0 : 1} ${p(TDH_Q + d)}" fill="none" stroke="${C.yellow}" stroke-width="5" stroke-dasharray="9 7" opacity="${ca.toFixed(3)}"/>`;
+  }
+  // 方向一致度計
+  const go = tdhk(u, 4.2, 0.8);
+  let v = 0;
+  if (idx >= 0) v = lerp(idx === 0 ? 0 : TDH_COS[idx - 1], TDH_COS[idx], ease(P(u - T0 - idx * D, 0, 0.7)));
+  g += txt(1180, 224, '方向一致度計', { a: 'middle', s: 34, w: 1, o: go });
+  g += tdhGauge(1180, 580, 270, v, go);
+  g += txt(910, 684, '完全相反', { a: 'middle', c: 't-body', s: 24, f: C.dim, o: go });
+  g += txt(1450, 684, '完全一致', { a: 'middle', c: 't-body', s: 24, f: C.dim, o: go });
+  if (idx >= 0) {
+    const o = TDH_OPTS[idx], ro = tdhk(u, T0 + idx * D + 0.5, 0.4);
+    g += txt(1180, 664, `${o.n}：夾角 ${Math.round(tdhAngDiff(TDH_Q, o.ang))}°`, { a: 'middle', s: 28, w: 1, f: o.col, o: ro });
+    g += txt(1180, 728, `餘弦 ＝ ${tdhNum(TDH_COS[idx])}`, { a: 'middle', s: 46, w: 1, f: C.yellow, o: ro });
+  }
+  g += txt(1180, 790, '數值 ＝ 兩支箭頭夾角的餘弦', { a: 'middle', c: 't-body', s: 24, f: C.dim, o: tdhk(u, 5.0, 0.8) });
+  return g;
+}
+
+// ---------- s5 分數與機率 ----------
+function tdh5(u) {
+  let g = head(u, '③ 讀出頭', '分數與機率') + tdhTag(tdhk(u, 0.5), '示意數字', C.orange, 220);
+  const ho = tdhk(u, 0.3, 0.6), sOp = tdhk(u, 3.2, 0.7);
+  g += txt(100, 236, '選項', { c: 't-body', s: 24, f: C.dim, o: ho });
+  g += txt(360, 236, '餘弦', { a: 'end', c: 't-body', s: 24, f: C.dim, o: ho });
+  g += txt(470, 236, '× s', { a: 'middle', s: 30, w: 1, f: C.yellow, o: sOp });
+  g += txt(720, 236, '分數', { a: 'end', c: 't-body', s: 24, f: C.dim, o: ho });
+  TDH_OPTS.forEach((o, i) => {
+    const y = 306 + i * 84, ro = stagger(u, 0.6, i, 0.35, 0.5), so = stagger(u, 5.0, i, 0.4, 0.5);
+    g += txt(100, y, o.n, { s: 32, w: 1, f: o.col, o: ro });
+    g += txt(360, y, tdhNum(TDH_COS[i]), { a: 'end', s: 34, o: ro });
+    g += txt(470, y, `× ${TDH_S}`, { a: 'middle', s: 30, f: C.yellow, o: sOp * ro });
+    g += txt(545, y, '＝', { a: 'middle', s: 30, f: C.dim, o: so });
+    g += txt(720, y, tdhNum(TDH_SC[i], 1), { a: 'end', s: 34, w: 1, o: so });
+  });
+  g += card(80, 650, 700, 118, tdhk(u, 3.6, 0.8), [['s ＝ 10（初值，示意）', 30, C.yellow, true], ['實際由訓練學到，上限 100', 26, C.dim, false, 't-body']]);
+  // 右：機率直條
+  const bo = tdhk(u, 6.8, 0.8), k = tdhk(u, 7.6, 2.0), lop = tdhk(u, 9.4, 0.6), base = 720;
+  g += txt(1195, 236, 'softmax → 機率', { a: 'middle', s: 32, w: 1, f: C.yellow, o: bo });
+  g += txt(1195, 276, '只在這一題的四個選項之間比', { a: 'middle', c: 't-body', s: 24, f: C.dim, o: bo });
+  g += tdhAxis(900, 1500, base, 360, [[0, '0%'], [1, '100%']], bo);
+  const items = TDH_OPTS.map((o, i) => ({ l: o.n, v: TDH_P[i], t: tdhPct(TDH_P[i]), col: o.col }));
+  g += `<g opacity="${bo.toFixed(3)}">${tdhBars(items, 990, 140, base, 360, 90, k, lop)}</g>`;
+  const c1 = tdhk(u, 9.4, 0.7), c2 = tdhk(u, 10.2, 0.7);
+  g += txt(80, 808, '一般 LLM：', { s: 28, w: 1, f: C.dim, o: c1 }) + txt(236, 808, '在所有字裡比分數，挑下一個字', { s: 28, f: C.dim, o: c1 });
+  g += txt(80, 848, '這篇：', { s: 28, w: 1, f: C.yellow, o: c2 }) + txt(188, 848, '只在同一題的選項之間比（softmax 只在同一題內做）', { s: 28, w: 1, f: C.chalk, o: c2 });
+  return g;
+}
+
+// ---------- s6 老師改考卷 ----------
+function tdh6(u) {
+  let g = head(u, '① 輸入的排法', '老師改考卷') + tdhTag(tdhk(u, 0.5), '比喻', C.orange, 160);
+  const po = tdhk(u, 0.3, 0.7);
+  // 頂端：一般 LLM 怎麼做（灰）＋一句話說明下面兩種都是這篇的模型
+  g += txt(80, 198, '一般 LLM 也能一次問或分題問，但會一個字一個字寫出答案', { s: 28, w: 1, f: C.dim, o: tdhk(u, 0.2, 0.7) });
+  g += txt(80, 242, '下面兩種都是這篇的模型，都不寫字，只差輸入怎麼排', { s: 28, w: 1, f: C.chalk, o: tdhk(u, 0.8, 0.8) });
+  g += '<g transform="translate(0 70)">';
+  g += tdhPanel(80, 200, 700, 530, po) + tdhPanel(820, 200, 700, 530, po);
+  g += txt(110, 252, '這篇・排法 A：同一段', { s: 34, w: 1, f: C.yellow, o: po });
+  g += txt(110, 290, '讀一次：文字在前，三道題接在後面', { c: 't-body', s: 24, f: C.dim, o: po });
+  g += txt(850, 252, '這篇・排法 B：一題一段', { s: 34, w: 1, f: C.blue, o: po });
+  g += txt(850, 290, '每題重讀：每一題各做一段提示詞', { c: 't-body', s: 24, f: C.dim, o: po });
+  // 左：一次讀完
+  const L = (a, d = 0.6) => tdhk(u, a, d);
+  g += ccard(110, 380, 210, 150, L(0.8), '作文', '＋ 三道題');
+  g += arrow(324, 455, 398, 455, C.dim, L(1.6), false, L(1.6, 0.6));
+  g += ccard(402, 395, 150, 120, L(2.2), '老師', '讀 1 次', C.yellow);
+  g += arrow(556, 455, 626, 455, C.dim, L(3.0), false, L(3.0, 0.6));
+  [0, 1, 2].forEach((i) => { g += chip(632, 372 + i * 78, 120, `答 ${i + 1}`, L(3.5 + i * 0.25, 0.5), C.green, 26, 56); });
+  g += txt(110, 704, `讀作文 ${u >= 3.6 ? 1 : 0} 次`, { s: 38, w: 1, f: C.yellow, o: L(3.6) });
+  // 右：每題重讀
+  let cnt = 0;
+  [0, 1, 2].forEach((i) => {
+    const t0 = 4.8 + i * 1.7, y = 320 + i * 120, cy = y + 45;
+    g += ccard(850, y, 190, 90, L(t0), '作文', `＋ 題 ${i + 1}`, C.chalk, 28, 24);
+    g += arrow(1044, cy, 1106, cy, C.dim, L(t0 + 0.4), false, L(t0 + 0.4, 0.5));
+    g += ccard(1110, y, 140, 90, L(t0 + 0.8), '老師', '讀作文', C.blue, 28, 22);
+    g += arrow(1254, cy, 1316, cy, C.dim, L(t0 + 1.2), false, L(t0 + 1.2, 0.5));
+    g += chip(1320, y + 17, 120, `答 ${i + 1}`, L(t0 + 1.5, 0.5), C.green, 26, 56);
+    if (u >= t0 + 0.8) cnt++;
+  });
+  g += txt(850, 704, `讀作文 ${cnt} 次`, { s: 38, w: 1, f: C.blue, o: L(5.6) });
+  g += '</g>';
+  g += txt(80, 836, '比喻：模型的「讀」是一次計算，不是逐字閱讀', { c: 't-body', s: 24, f: C.dim, o: L(10.2, 0.8) });
+  return g;
+}
+
+// ---------- s7 一樣準，成本不同 ----------
+function tdh7(u) {
+  let g = head(u, '① 輸入的排法', '一樣準，成本不同');
+  g += txt(580, 148, '兩種排法都是這篇的模型，都不寫字', { s: 28, w: 1, f: C.chalk, o: tdhk(u, 0.4, 0.8) });
+  const po = tdhk(u, 0.3, 0.7);
+  g += tdhPanel(80, 200, 440, 570, po) + tdhPanel(560, 200, 460, 570, tdhk(u, 3.0, 0.7)) + tdhPanel(1060, 200, 460, 570, tdhk(u, 3.0, 0.7));
+  g += txt(110, 252, '準確率差', { s: 32, w: 1, o: po });
+  g += txt(110, 288, '排法 B 對 排法 A', { c: 't-body', s: 24, f: C.dim, o: po });
+  const no = tdhk(u, 1.0, 0.9);
+  g += txt(300, 470, '−0.08', { a: 'middle', s: 84, w: 1, f: C.chalk, o: no });
+  g += txt(300, 524, '個百分點', { a: 'middle', s: 30, o: no });
+  g += txt(300, 590, '區間 −0.33 到 +0.18', { a: 'middle', s: 26, f: C.chalk, o: tdhk(u, 1.8, 0.8) });
+  g += txt(300, 640, '兩種排法都用餘弦讀出頭', { a: 'middle', c: 't-body', s: 24, f: C.dim, o: tdhk(u, 2.4, 0.8) });
+  g += txt(590, 252, '訓練時間', { s: 32, w: 1, o: tdhk(u, 3.0, 0.7) });
+  g += txt(590, 288, 'GPU 小時（一張 H100）', { c: 't-body', s: 24, f: C.dim, o: tdhk(u, 3.0, 0.7) });
+  g += txt(1090, 252, '每列推論時間', { s: 32, w: 1, o: tdhk(u, 3.0, 0.7) });
+  g += txt(1090, 288, '毫秒（一張 H100）', { c: 't-body', s: 24, f: C.dim, o: tdhk(u, 3.0, 0.7) });
+  const k1 = tdhk(u, 3.6, 1.6), k2 = tdhk(u, 4.0, 1.6), lop = tdhk(u, 5.4, 0.6);
+  g += tdhAxis(600, 990, 700, 19, [[0, '0']], tdhk(u, 3.0, 0.7));
+  g += tdhBars([{ l: '排法 A 同一段', v: 6.9, t: '6.9', col: C.yellow }, { l: '排法 B 一題一段', v: 17.4, t: '17.4', col: C.blue }], 690, 220, 700, 19, 120, k1, lop, 24);
+  g += tdhAxis(1100, 1490, 700, 33, [[0, '0']], tdhk(u, 3.0, 0.7));
+  g += tdhBars([{ l: '排法 A 同一段', v: 6.4, t: '6.4', col: C.yellow }, { l: '排法 B 一題一段', v: 9.9, t: '9.9', col: C.blue }], 1190, 220, 700, 33, 120, k2, lop, 24);
+  g += txt(80, 806, '成本兩格取論文表 4：排法 A 這列用餘弦讀出頭；排法 B 這列用雙線性讀出頭（17.4 小時、9.9 毫秒）', { c: 't-body', s: 24, f: C.dim, o: tdhk(u, 6.4, 0.8) });
+  g += txt(80, 842, '一題一段的三種設計為 17.4–17.8 小時、9.4–9.9 毫秒', { c: 't-body', s: 24, f: C.dim, o: tdhk(u, 6.4, 0.8) });
+  return g;
+}
+
+// ---------- s8 代價：後面的題看得到前面的題 ----------
+function tdh8(u) {
+  let g = head(u, '要小心的地方', '代價：後面的題看得到前面的題');
+  [0, 1, 2].forEach((i) => { g += chip(140 + i * 300, 230, 200, `題目 ${i + 1}`, tdhk(u, 0.4 + i * 0.4, 0.5), C.chalk, 28, 58); });
+  const A = tdhk(u, 2.4, 1.0), B = tdhk(u, 3.6, 1.0), Cc = tdhk(u, 4.8, 1.2);
+  g += curve(500, 292, 390, 372, 280, 292, C.yellow, 1, A);
+  g += curve(800, 292, 690, 372, 580, 292, C.yellow, 1, B);
+  g += curve(880, 292, 560, 500, 200, 292, C.yellow, 1, Cc);
+  g += txt(540, 466, '後面的題，看得到前面的題', { a: 'middle', s: 32, w: 1, f: C.yellow, o: tdhk(u, 5.6, 0.8) });
+  g += txt(80, 580, '這篇的排法 A 同一段：每個選項看得到', { s: 30, w: 1, f: C.yellow, o: tdhk(u, 6.4, 0.8) });
+  g += txt(80, 626, '自己的題目和排在前面的所有題目。', { c: 't-body', s: 28, o: tdhk(u, 6.4, 0.8) });
+  g += txt(80, 700, '排法 B 一題一段：天生通過順序測試。', { s: 30, w: 1, f: C.blue, o: tdhk(u, 8.0, 0.8) });
+  g += txt(80, 780, '這是這篇排法 A（同一段）的代價。', { s: 28, w: 1, f: C.yellow, o: tdhk(u, 8.8, 0.7) });
+  const ko = tdhk(u, 5.8, 0.8);
+  g += `<g opacity="${ko.toFixed(3)}">${box(960, 200, 560, 600, C.chalk, 1, C.deep)}</g>`;
+  g += txt(990, 256, '順序測試', { s: 36, w: 1, f: C.yellow, o: ko });
+  g += txt(990, 306, '把題目重新排序後，', { s: 28, o: ko });
+  g += txt(990, 346, '每題答案應該不變。', { s: 28, o: ko });
+  g += txt(990, 420, '作者的 27B 模型（排法 A 同一段）', { s: 28, f: C.dim, o: tdhk(u, 6.4, 0.8) });
+  g += txt(1240, 520, '25.8 分', { a: 'middle', s: 84, w: 1, f: C.yellow, o: tdhk(u, 6.8, 0.9) });
+  g += chip(1000, 548, 480, '分數定義見原文 §7', tdhk(u, 7.3, 0.7), C.orange, 26, 52);
+  g += txt(990, 640, '25.8 是 27B 模型的成績，', { s: 28, w: 1, f: C.orange, o: tdhk(u, 7.8, 0.7) });
+  g += txt(990, 680, '不是控制實驗', { s: 28, w: 1, f: C.orange, o: tdhk(u, 7.8, 0.7) });
+  g += txt(990, 744, '訓練時打亂題目順序，', { s: 26, o: tdhk(u, 8.4, 0.7) });
+  g += txt(990, 782, '也沒有消除這個影響。', { s: 26, o: tdhk(u, 8.4, 0.7) });
+  return g;
+}
+
+// ---------- s9 氣象預報比喻 ----------
+function tdh9(u) {
+  let g = head(u, '④ 校準', '氣象預報比喻') + tdhTag(tdhk(u, 0.5), '比喻', C.orange, 160);
+  g += txt(110, 276, '十天的預報：每天都說「七成會下雨」', { s: 36, w: 1, o: tdhk(u, 0.4, 0.8) });
+  const RAIN = [1, 1, 0, 1, 1, 0, 1, 0, 1, 1];
+  let cnt = 0;
+  RAIN.forEach((r, i) => {
+    const x = 110 + i * 140, cy = 420, co = tdhk(u, 1.0 + i * 0.15, 0.5), rv = tdhk(u, 3.6 + i * 0.4, 0.4);
+    g += `<g opacity="${co.toFixed(3)}">${box(x, 330, 120, 140, C.chalk, 1, C.deep)}</g>`;
+    g += txt(x + 60, 362, `第 ${i + 1} 天`, { a: 'middle', c: 't-body', s: 22, f: C.dim, o: co });
+    g += txt(x + 60, 432, '？', { a: 'middle', s: 44, w: 1, f: C.dim, o: co * (1 - rv) });
+    if (r) {
+      g += `<path d="M${x + 60} 392 Q${x + 90} 436 ${x + 60} 452 Q${x + 30} 436 ${x + 60} 392 Z" fill="${C.blue}" opacity="${rv.toFixed(3)}"/>`;
+      if (u >= 3.6 + i * 0.4 + 0.2) cnt++;
+    } else {
+      g += `<circle cx="${x + 60}" cy="424" r="18" fill="${C.yellow}" opacity="${rv.toFixed(3)}"/>`;
+      for (let a = 0; a < 8; a++) { const t = a * Math.PI / 4; g += `<line x1="${(x + 60 + 26 * Math.cos(t)).toFixed(1)}" y1="${(424 + 26 * Math.sin(t)).toFixed(1)}" x2="${(x + 60 + 36 * Math.cos(t)).toFixed(1)}" y2="${(424 + 36 * Math.sin(t)).toFixed(1)}" stroke="${C.yellow}" stroke-width="4" stroke-linecap="round" opacity="${rv.toFixed(3)}"/>`; }
+    }
+  });
+  g += txt(110, 560, `真的下雨：${cnt} / 10 次`, { s: 40, w: 1, f: C.blue, o: tdhk(u, 3.4, 0.7) });
+  g += txt(110, 660, '說七成 ＝ 十次裡大約七次下雨', { s: 44, w: 1, f: C.yellow, o: tdhk(u, 7.4, 0.8) });
+  g += txt(110, 724, '校準：讓模型說的「幾成把握」，跟實際對的比例對得上', { s: 30, o: tdhk(u, 8.4, 0.8) });
+  g += txt(110, 800, '比喻：論文依題型分別調整溫度，這裡只示範一題', { c: 't-body', s: 24, f: C.dim, o: tdhk(u, 9.0, 0.7) });
+  return g;
+}
+
+// ---------- s10 同一組分數，溫度前後 ----------
+function tdh10(u) {
+  let g = head(u, '④ 校準', '同一組分數，溫度前後') + tdhTag(tdhk(u, 0.5), '示意：溫度值', C.orange, 280);
+  const base = 650, sc = 350, bo = tdhk(u, 0.4, 0.7);
+  g += txt(150, 246, '校準前', { s: 34, w: 1, f: C.chalk, o: bo });
+  g += tdhAxis(150, 720, base, sc, [[0, '0%'], [1, '100%']], bo);
+  const before = TDH_OPTS.map((o, i) => ({ l: o.n, v: TDH_P[i], t: tdhPct(TDH_P[i]), col: o.col }));
+  g += tdhBars(before, 250, 140, base, sc, 80, tdhk(u, 1.0, 1.6), tdhk(u, 2.4, 0.6));
+  const ao = tdhk(u, 3.6, 0.8);
+  g += arrow(742, 470, 892, 470, C.yellow, ao, false, tdhk(u, 3.6, 0.8));
+  g += txt(817, 436, '分數 ÷ T', { a: 'middle', s: 30, w: 1, f: C.yellow, o: ao });
+  g += txt(817, 520, '再 softmax', { a: 'middle', s: 26, f: C.chalk, o: ao });
+  const po = tdhk(u, 4.2, 0.8);
+  g += txt(930, 246, `校準後（溫度 T＝${TDH_T.toFixed(1)}，示意）`, { s: 34, w: 1, f: C.chalk, o: po });
+  g += tdhAxis(930, 1500, base, sc, [[0, '0%'], [1, '100%']], po);
+  const after = TDH_OPTS.map((o, i) => ({ l: o.n, v: TDH_P2[i], t: tdhPct(TDH_P2[i]), col: o.col }));
+  g += tdhBars(after, 1030, 140, base, sc, 80, tdhk(u, 4.8, 1.6), tdhk(u, 6.2, 0.6));
+  g += txt(80, 776, '名次不變：產品品質 ＞ 價格 ＞ 客服 ＞ 配送', { s: 36, w: 1, f: C.yellow, o: tdhk(u, 7.0, 0.8) });
+  g += txt(80, 826, '準確率也不變；改變的只有「機率數字」', { s: 32, w: 1, o: tdhk(u, 8.4, 0.8) });
+  const n1 = tdhk(u, 7.2, 0.7), n2 = tdhk(u, 8.4, 0.7);
+  g += txt(850, 732, '一般 LLM：聊天也有「溫度」設定，', { s: 26, w: 1, f: C.dim, o: n1 });
+  g += txt(850, 770, '用來控制寫字的隨機程度', { s: 26, f: C.dim, o: n1 });
+  g += txt(850, 814, '這篇：訓練後調一次就固定，只讓機率說得準', { s: 26, w: 1, f: C.yellow, o: n2 });
+  return g;
+}
+
+// ---------- s11 五種讀出頭 ----------
+function tdh11(u) {
+  let g = head(u, '主要發現', '五種讀出頭');
+  const base = 740, sc = 4.5, ao = tdhk(u, 0.3, 0.7);
+  g += txt(150, 236, '訓練過的資料來源上的準確率（%）', { s: 28, w: 1, o: ao });
+  g += txt(150, 270, '骨幹：Qwen3-0.6B', { c: 't-body', s: 24, f: C.dim, o: ao });
+  g += tdhAxis(150, 900, base, sc, [[0, '0'], [50, '50'], [100, '100']], ao);
+  const yb = (v) => base - v * sc, bo = tdhk(u, 5.0, 0.9);
+  g += `<rect x="156" y="${yb(83).toFixed(1)}" width="744" height="${(yb(81) - yb(83)).toFixed(1)}" fill="rgba(242,193,78,.28)" stroke="${C.yellow}" stroke-width="2" stroke-dasharray="8 6" opacity="${bo.toFixed(3)}"/>`;
+  const heads = [['餘弦', 82.0, C.yellow], ['Clef', 81.9, C.blue], ['雙線性', 82.0, C.blue], ['學習字母', 81.3, C.orange], ['LM 字母', 81.6, C.orange]];
+  const items = heads.map(([l, v, col]) => ({ l, v, t: v.toFixed(1), col }));
+  g += tdhBars(items, 230, 150, base, sc, 90, tdhk(u, 0.8, 2.6), tdhk(u, 3.6, 0.7));
+  g += txt(912, 360, '打平邊界', { a: 'start', s: 24, w: 1, f: C.yellow, o: bo });
+  g += txt(912, 396, '±1 個百分點', { a: 'start', s: 24, f: C.yellow, o: bo });
+  g += txt(1130, 300, '這篇比較的五種讀出頭', { s: 34, w: 1, f: C.yellow, o: tdhk(u, 5.6, 0.8) });
+  g += txt(1130, 350, '準確率的差距都在', { s: 30, o: tdhk(u, 5.6, 0.8) });
+  g += txt(1130, 392, '事先訂的 1 個百分點內', { s: 30, o: tdhk(u, 5.6, 0.8) });
+  g += txt(1130, 484, '兩種字母讀出比餘弦略低：', { s: 28, o: tdhk(u, 7.4, 0.8) });
+  g += txt(1130, 524, '差 −0.61、−0.31', { s: 28, w: 1, f: C.orange, o: tdhk(u, 7.4, 0.8) });
+  g += txt(1130, 562, '（區間不含 0）', { c: 't-body', s: 24, f: C.dim, o: tdhk(u, 7.4, 0.8) });
+  const lo = tdhk(u, 8.6, 0.8);
+  g += tdhLn(1110, 668, 892, 668, C.orange, lo, 1, 4, true);
+  g += txt(1130, 650, 'LM 字母：最接近一般 LLM', { s: 28, w: 1, f: C.orange, o: lo });
+  g += txt(1130, 692, '借用原本輸出層', { s: 26, f: C.chalk, o: lo });
+  g += txt(1130, 730, '對答案代號 A、B、C… 的分數', { s: 26, f: C.chalk, o: lo });
+  g += txt(1130, 768, '讀出頭新參數 0', { s: 26, w: 1, f: C.orange, o: lo });
+  g += txt(1130, 806, '（仍學小外掛）', { s: 26, f: C.orange, o: lo });
+  return g;
+}
+
+// ---------- s12 換骨幹模型 ----------
+function tdh12(u) {
+  let g = head(u, '主要發現', '換骨幹模型');
+  g += txt(480, 146, '這篇模型的骨幹（＝一般 LLM 本體 Qwen3）由 0.6B 換成 4B', { s: 28, w: 1, f: C.dim, o: tdhk(u, 0.4, 0.8) });
+  const po = tdhk(u, 0.3, 0.7), base = 650, sc = 3.6;
+  g += tdhPanel(80, 200, 700, 520, po) + tdhPanel(820, 200, 700, 520, po);
+  const charts = [
+    { x: 80, title: '訓練過的資料來源', a: 82.0, b: 85.9, t0: 1.0 },
+    { x: 820, title: '沒訓練過的資料來源', a: 78.0, b: 88.9, t0: 4.0 },
+  ];
+  charts.forEach((c) => {
+    const o = tdhk(u, c.t0 - 0.6, 0.7), cx0 = c.x + 190;
+    g += txt(c.x + 110, 252, c.title, { s: 32, w: 1, o });
+    g += txt(c.x + 680, 252, '準確率（%）', { a: 'end', c: 't-body', s: 24, f: C.dim, o });
+    g += tdhAxis(c.x + 70, c.x + 670, base, sc, [[0, '0'], [50, '50'], [100, '100']], o);
+    g += tdhBars([{ l: 'Qwen3-0.6B', v: c.a, t: c.a.toFixed(1), col: C.blue }, { l: 'Qwen3-4B', v: c.b, t: c.b.toFixed(1), col: C.green }], cx0 + 30, 290, base, sc, 120, tdhk(u, c.t0, 1.6), tdhk(u, c.t0 + 1.6, 0.6));
+    g += arrow(c.x + 312, 682, c.x + 428, 682, C.yellow, tdhk(u, c.t0 + 1.4, 0.6), false, tdhk(u, c.t0 + 1.4, 0.6));
+  });
+  g += txt(80, 770, '只跑一個隨機種子。8B 以上只訓練 1 回合，有幾組調低了學習率；27B 同時改了很多條件。', { s: 26, o: tdhk(u, 6.4, 0.8) });
+  g += txt(80, 812, '所以不能外推「越大越好」。', { s: 26, w: 1, f: C.yellow, o: tdhk(u, 7.4, 0.8) });
+  g += txt(80, 852, '同一個 4B 的基礎版、指令版、思考版都是 85.9%（打平）。', { s: 26, o: tdhk(u, 8.2, 0.8) });
+  return g;
+}
+
+// ---------- s14 使用條件 ----------
+function tdh14(u) {
+  let g = head(u, '要小心的地方', '使用條件');
+  const po = tdhk(u, 0.3, 0.7), base = 700, sc = 4.2;
+  g += tdhPanel(80, 200, 640, 600, po);
+  g += txt(110, 252, '評分題準確率偏低', { s: 32, w: 1, f: C.orange, o: po });
+  g += tdhAxis(170, 690, base, sc, [[0, '0'], [50, '50'], [100, '100']], po);
+  g += tdhBars([{ l: 'SST-5', v: 56.4, t: '56.4', col: C.orange }, { l: 'HelpSteer2', v: 60.4, t: '60.4', col: C.orange }], 300, 240, base, sc, 120, tdhk(u, 0.8, 1.6), tdhk(u, 2.4, 0.6));
+  g += txt(300, 772, '五級情感', { a: 'middle', c: 't-body', s: 22, f: C.dim, o: tdhk(u, 2.4, 0.6) });
+  g += txt(540, 772, '回應品質評分', { a: 'middle', c: 't-body', s: 22, f: C.dim, o: tdhk(u, 2.4, 0.6) });
+  g += card(760, 200, 760, 172, tdhk(u, 3.6, 0.7), [['只用英文資料', 34, C.yellow, true], ['研究中的所有資料都是英文', 26, C.chalk, false, 't-body']]);
+  g += card(760, 396, 760, 172, tdhk(u, 5.2, 0.7), [['只跑一個隨機種子', 34, C.yellow, true], ['信賴區間只反映測試題抽樣的誤差', 26, C.chalk, false, 't-body']]);
+  g += card(760, 592, 760, 208, tdhk(u, 6.8, 0.7), [['8B 以上和 27B 模型：條件不同', 32, C.yellow, true], ['8B 以上只訓練 1 回合，有幾組調低了學習率', 26, C.chalk, false, 't-body'], ['27B 同時改了很多條件，不是控制實驗', 26, C.chalk, false, 't-body']]);
+  return g;
+}
+
+// ===================== 第二版新增：一張貫穿全片的架構圖 =====================
+// 顏色固定：灰色＋鎖頭＝原本的、沒改；黃色＝外加（小外掛）；綠色＝新接（讀出頭）；藍色虛線＝不是層的改變（①輸入排法、④校準）
+// 圖由下往上：字塊 → 一串數字 → 很多層（只展開一層：注意力、MLP）→ 最後一層的狀態 → 輸出層／讀出頭
+const TDH_TX = [165, 295, 425, 555];
+const tdhMix = (p) => `color-mix(in srgb, ${C.dim} ${Math.round(Math.min(1, Math.max(0, p)) * 100)}%, ${C.chalk})`;
+const tdhAh = (x, y, ang, col, op = 1, h = 14) => `<path d="M${x.toFixed(1)},${y.toFixed(1)} L${(x - h * Math.cos(ang - 0.45)).toFixed(1)},${(y - h * Math.sin(ang - 0.45)).toFixed(1)} L${(x - h * Math.cos(ang + 0.45)).toFixed(1)},${(y - h * Math.sin(ang + 0.45)).toFixed(1)} Z" fill="${col}" opacity="${op}"/>`;
+// 直線箭頭（用 path 畫：它本來就要穿過層框，不進跨框檢查）；k＝長出進度
+function tdhLn(x1, y1, x2, y2, col, op = 1, k = 1, w = 4, head = true, dash = '') {
+  if (op <= 0.004 || k <= 0.004) return '';
+  const ex = x1 + (x2 - x1) * k, ey = y1 + (y2 - y1) * k, ang = Math.atan2(y2 - y1, x2 - x1);
+  const h = head && k > 0.98 ? 14 : 0;
+  const bx = ex - h * 0.8 * Math.cos(ang), by = ey - h * 0.8 * Math.sin(ang);
+  return `<g opacity="${op.toFixed(3)}"><path d="M${x1},${y1} L${bx.toFixed(1)},${by.toFixed(1)}" fill="none" stroke="${col}" stroke-width="${w}" stroke-linecap="round"${dash ? ` stroke-dasharray="${dash}"` : ''}/>${h ? tdhAh(ex, ey, ang, col, 1, h) : ''}</g>`;
+}
+// 一串數字（向量條）：nx×ny 個格子，深淺不同
+function tdhVec(x, y, w, h, nx, ny, seed, col, op = 1) {
+  if (op <= 0.004) return '';
+  const cw = (w - (nx - 1) * 2) / nx, ch = (h - (ny - 1) * 2) / ny;
+  let g = `<g opacity="${op.toFixed(3)}">`;
+  for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
+    const sh = 0.3 + 0.7 * ((((i * 7 + j * 13) * 53 + seed * 31) % 97) / 97), cx0 = x + i * (cw + 2), cy0 = y + j * (ch + 2);
+    g += `<path d="M${cx0.toFixed(1)},${cy0.toFixed(1)}h${cw.toFixed(1)}v${ch.toFixed(1)}h${(-cw).toFixed(1)}z" fill="${col}" opacity="${sh.toFixed(2)}"/>`;
+  }
+  return g + '</g>';
+}
+function tdhLock(cx, cy, col = C.dim, op = 1) {
+  return `<g opacity="${op.toFixed(3)}"><rect x="${cx - 9}" y="${cy - 1}" width="18" height="14" rx="3" fill="${col}"/><path d="M${cx - 5},${cy - 1} v-5 a5,5 0 0 1 10,0 v5" fill="none" stroke="${col}" stroke-width="3"/></g>`;
+}
+function tdhKnob(cx, cy, r, ang, col, op = 1) {
+  const a = (ang - 90) * Math.PI / 180;
+  return `<g opacity="${op.toFixed(3)}"><circle cx="${cx}" cy="${cy}" r="${r}" fill="rgba(0,0,0,.2)" stroke="${col}" stroke-width="3"/><path d="M${cx},${cy} L${(cx + (r - 4) * Math.cos(a)).toFixed(1)},${(cy + (r - 4) * Math.sin(a)).toFixed(1)}" stroke="${col}" stroke-width="4" stroke-linecap="round"/></g>`;
+}
+// 架構圖。o.thumb＝縮圖（不放字、只讓 o.focus 列出的部位亮）；其餘參數都是 0–1 的透明度／進度
+// 部位名稱：input 字塊與①、vec 一串數字、back 骨幹（灰層）、lora 小外掛、out 輸出層、head 讀出頭與綠線、calib ④校準
+function tdhArch(o = {}) {
+  const th = !!o.thumb, sw = th ? 9 : 3, txOn = !th, nz = (v, d = 0) => (v === undefined ? d : v);
+  const gr = nz(o.gray), bc = tdhMix(gr);
+  const fo = (k) => { const f = o.focus; if (th) return f && f.indexOf(k) >= 0 ? 1 : 0.28; return !f || f.indexOf(k) >= 0 ? 1 : 0.3; };
+  const G = (k, op, inner) => { const m = op * fo(k); return m > 0.004 ? `<g opacity="${m.toFixed(3)}">${inner}</g>` : ''; };
+  const R = (x, y, w, h, st, fill = 'none', dash = '', rx = 12) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${rx}" fill="${fill}" stroke="${st}" stroke-width="${sw}"${dash ? ` stroke-dasharray="${dash}"` : ''}/>`;
+  const T = (x, y, s, size, col, bold, op = 1, a = 'middle') => (txOn && op > 0.004 ? txt(x, y, s, { a, s: size, w: bold, f: col, o: op }) : '');
+  const stack = nz(o.stack, 1), l1 = nz(o.labFold, 1), l2 = nz(o.labBlk, 1), l0 = nz(o.labOut, l1), od = nz(o.outDim), lk = nz(o.lock);
+  const dashBig = th ? '40 24' : '14 10';
+  let g = '';
+  // --- 骨幹：框、摺起來的層、展開的一層（注意力、MLP）、鎖頭 ---
+  let b = '';
+  if (nz(o.frame) > 0) b += `<g opacity="${nz(o.frame).toFixed(3)}">${R(100, 384, 520, 298, C.dim, 'none', dashBig, 18)}</g>`;
+  const fold = (y) => R(126, y - 6, 480, 52, bc, 'none', '', 12) + R(120, y, 480, 52, bc, 'rgba(0,0,0,.16)', '', 12);
+  b += fold(396) + fold(618);
+  b += R(120, 460, 480, 146, bc, 'rgba(0,0,0,.10)', '', 14);
+  b += R(140, 472, 360, 48, bc, 'rgba(0,0,0,.18)', '', 10) + R(140, 538, 360, 48, bc, 'rgba(0,0,0,.18)', '', 10);
+  b += T(360, 430, '很多層', 26, bc, 0, l1) + T(360, 652, '很多層', 26, bc, 0, l1);
+  b += T(330, 506, 'MLP', 28, bc, 1, l2) + T(330, 572, '注意力', 28, bc, 1, l2);
+  if (lk > 0.004 && !th) b += tdhLock(146, 413, C.dim, lk) + tdhLock(162, 487, C.dim, lk) + tdhLock(162, 553, C.dim, lk) + tdhLock(146, 635, C.dim, lk);
+  g += G('back', stack, b);
+  // --- 小外掛（黃）：貼在注意力、MLP 側邊的旁路，不比原方塊大；摺起來的層旁一排黃點＝每層都有 ---
+  if (nz(o.lora) > 0) {
+    let l = '';
+    [496, 562].forEach((cy) => { l += R(520, cy - 18, 60, 36, C.yellow, `rgba(242,193,78,${th ? 0.6 : 0.2})`, '', 8) + `<path d="M500,${cy} L520,${cy}" stroke="${C.yellow}" stroke-width="${sw}" fill="none"/>`; });
+    [422, 644].forEach((cy) => { [534, 556, 578].forEach((cx) => { l += `<circle cx="${cx}" cy="${cy}" r="6.5" fill="${C.yellow}"/>`; }); });
+    g += G('lora', o.lora, l);
+  }
+  // --- 輸出層：原形保留；這次不走時改灰色虛線 ---
+  let ou = R(100, 205, 520, 54, od > 0.5 ? C.dim : bc, od > 0.5 ? 'none' : 'rgba(0,0,0,.16)', od > 0.5 ? dashBig : '', 14);
+  ou += T(100 + 260 - 110 * od, 240, '輸出層', 28, od > 0.5 ? C.dim : bc, 1, l0);
+  ou += T(480, 240, '這次不走', 26, C.dim, 0, od * l0);
+  const ol = nz(o.outLink);
+  if (ol > 0.004) ou += tdhLn(555, 332, 555, 262, od > 0.5 ? C.dim : C.chalk, 1, ol, 4, true, od > 0.5 ? '8 8' : '');
+  g += G('out', nz(o.out, 1), ou);
+  // --- 讀出頭（綠）：接在最上面；綠線只從題目尾、各選項尾那幾個位置拉出 ---
+  if (nz(o.head) > 0 || nz(o.routes) > 0) {
+    let h = '';
+    if (nz(o.head) > 0) {
+      if (nz(o.headHl) > 0) h += `<g opacity="${(0.55 * o.headHl).toFixed(3)}">${R(642, 274, 246, 70, C.green, 'none', '', 18)}</g>`;
+      h += `<g opacity="${o.head.toFixed(3)}">${R(650, 282, 230, 54, C.green, `rgba(143,209,138,${th ? 0.55 : 0.16})`, '', 14)}${T(765, 320, '讀出頭', 30, C.green, 1)}</g>`;
+    }
+    const rt = nz(o.routes);
+    [1, 2, 3].forEach((i) => {
+      const y = [295, 310, 325][i - 1], k = ease(P(rt, (i - 1) * 0.15, 0.55 + (i - 1) * 0.15));
+      if (k <= 0.004) return;
+      h += `<path d="M${TDH_TX[i]},333 V${y} H650" fill="none" stroke="${C.green}" stroke-width="${th ? 10 : 4}" pathLength="100" stroke-dasharray="${(100 * k).toFixed(1)} 100"/>`;
+      if (k > 0.98) h += tdhAh(650, y, 0, C.green, 1, th ? 40 : 14);
+    });
+    g += G('head', 1, h);
+  }
+  // --- ④ 校準：圖外的另一個框（不是層）---
+  if (nz(o.m4) > 0) {
+    g += G('calib', o.m4, R(650, 205, 230, 44, C.blue, `rgba(127,182,217,${th ? 0.5 : 0.12})`, th ? '36 20' : '12 8', 22) + T(765, 236, '④ 校準', 26, C.blue, 1) + tdhLn(765, 280, 765, 253, C.blue, 1, 1, th ? 10 : 4, true));
+  }
+  // --- 一串數字：從字塊上方往上穿過所有層，停在最後一層的狀態 ---
+  if (nz(o.vecOp) > 0) {
+    let v = '';
+    TDH_TX.forEach((cx, i) => {
+      const k = ease(P(nz(o.rise), i * 0.07, 0.72 + i * 0.07)), y = lerp(694, 335, k);
+      v += tdhVec(cx - 13, y, 26, 36, 1, 4, i + 1, C.chalk, 1);
+    });
+    g += G('vec', o.vecOp, v);
+  }
+  // --- 字塊（輸入）與 ① 輸入的排法 ---
+  const tk = nz(o.tok, 1), toks = o.toks || ['背包', '很', '好看', '但'], mk = o.marks || [0, 0, 0, 0];
+  let t = '';
+  TDH_TX.forEach((cx, i) => {
+    t += R(cx - 56, 744, 112, 56, C.chalk, 'rgba(0,0,0,.16)', '', 12);
+    if (txOn) {
+      const ch = [...toks[i]], n = ch.length, x0 = cx - n * 13;
+      ch.forEach((c, j) => { const last = j === n - 1 && mk[i]; t += txt(x0 + j * 26, 783, c, { a: 'start', s: 26, w: last ? 1 : 0, f: last ? C.yellow : C.chalk }); });
+    }
+  });
+  if (nz(o.m1) > 0) t += `<g opacity="${o.m1.toFixed(3)}">${R(96, 736, 538, 72, C.blue, 'none', th ? '40 24' : '12 8', 16)}</g>`;
+  g += G('input', tk, t);
+  return g;
+}
+// 右上角縮圖：低對比、不放字，只讓正在講的部位亮起來
+function tdhThumb(hl) {
+  const full = { thumb: true, focus: hl, gray: 1, frame: 1, lora: 1, head: 1, routes: 1, outDim: 1, outLink: 1, m1: 1, m4: 1, vecOp: 1, rise: 1 };
+  return `<g opacity="0.95"><rect x="1378" y="30" width="164" height="138" rx="12" fill="rgba(0,0,0,.18)" stroke="${C.dim}" stroke-width="2" opacity="0.5"/><g transform="translate(1362 -7) scale(0.2)">${tdhArch(full)}</g></g>`;
+}
+
+// ---------- s1 一般 LLM：字塊穿過很多層 ----------
+function tdhN1(u) {
+  let g = head(u, '一般的 LLM', '字塊穿過很多層') + tdhTag(tdhk(u, 0.5), '一般 LLM 的通用結構', C.orange, 400);
+  const lab = tdhk(u, 7.6, 0.7);
+  g += `<g opacity="${tdhk(u, 0.3, 0.8).toFixed(3)}">${tdhArch({ tok: tdhk(u, 0.9, 0.8), vecOp: tdhk(u, 2.4, 0.6), rise: P(u, 3.4, 7.2), labFold: lab, labBlk: lab, labOut: tdhk(u, 0.9, 0.8) })}</g>`;
+  const vo = tdhk(u, 2.6, 0.7) * (1 - tdhk(u, 3.3, 0.5));
+  g += txt(660, 716, '每個字塊帶一串數字，', { s: 26, f: C.chalk, o: vo });
+  g += txt(660, 754, '叫「這個字目前的理解」', { s: 26, w: 1, f: C.yellow, o: vo });
+  g += txt(100, 322, '最後一層的狀態（這個字目前的理解）', { c: 't-body', s: 24, f: C.dim, o: tdhk(u, 7.4, 0.7) });
+  const cb = tdhk(u, 8.0, 0.7), ca = tdhk(u, 8.8, 0.7), cf = tdhk(u, 9.6, 0.7);
+  g += tdhLn(500, 496, 640, 496, C.dim, cb, 1, 3, false) + txt(660, 506, 'MLP：把看到的消化整理', { s: 28, w: 1, f: C.chalk, o: cb });
+  g += tdhLn(500, 562, 640, 562, C.dim, ca, 1, 3, false) + txt(660, 572, '注意力：回頭看前面哪些字重要', { s: 28, w: 1, f: C.chalk, o: ca });
+  g += txt(640, 432, '其他的層摺起來：很多層', { c: 't-body', s: 26, f: C.dim, o: cf });
+  g += txt(640, 660, '（只展開一層；層數不標）', { c: 't-body', s: 26, f: C.dim, o: cf });
+  return g;
+}
+// ---------- s2 輸出層：一個字一個字寫 ----------
+function tdhN2(u) {
+  let g = head(u, '一般的 LLM', '輸出層：一個字一個字寫') + tdhTag(tdhk(u, 0.5), '示意：候選字與分數', C.orange, 340);
+  TDH_TR -= 360; g += tdhTag(tdhk(u, 0.5), '一般 LLM 的通用結構', C.orange, 400); TDH_TR += 360;
+  g += `<g opacity="${tdhk(u, 0.2, 0.6).toFixed(3)}">${tdhArch({ vecOp: 1, rise: 1, outLink: tdhk(u, 0.8, 1.0) })}</g>`;
+  g += txt(100, 322, '最後一層的狀態', { c: 't-body', s: 24, f: C.dim, o: tdhk(u, 0.4, 0.6) });
+  const co = tdhk(u, 1.6, 0.7);
+  g += tdhLn(625, 232, 712, 232, C.dim, co, 1, 3, true);
+  g += txt(730, 240, '下一個字的候選', { s: 30, w: 1, o: co });
+  const cands = [['太', 1.0], ['不', 0.62], ['價格', 0.4], ['容易', 0.24]];
+  cands.forEach(([w, v], i) => {
+    const y = 272 + i * 58, ro = tdhk(u, 2.0 + i * 0.25, 0.5), k = tdhk(u, 2.6 + i * 0.2, 1.4);
+    g += chip(700, y, 120, w, ro, i === 0 ? C.yellow : C.chalk, 26, 46);
+    g += `<rect x="840" y="${y + 8}" width="${(380 * v * k).toFixed(1)}" height="30" rx="6" fill="${i === 0 ? C.yellow : C.dim}" opacity="${(ro * (i === 0 ? 1 : 0.8)).toFixed(3)}"/>`;
+  });
+  g += txt(1240, 316, '← 分數高的先挑', { c: 't-body', s: 24, f: C.dim, o: tdhk(u, 4.0, 0.7) });
+  g += txt(700, 566, '挑一個字寫出來，放回最下面，再算下一個字', { s: 28, w: 1, f: C.chalk, o: tdhk(u, 3.8, 0.8) });
+  const base = [...'背包很好看，但'], news = [['太', 4.4], ['貴', 5.8], ['了', 7.2]];
+  base.forEach((c, j) => { g += txt(700 + j * 42, 640, c, { a: 'start', s: 40, f: C.chalk, o: tdhk(u, 4.0, 0.6) }); });
+  news.forEach(([c, t0], j) => { g += txt(700 + (base.length + j) * 42, 640, c, { a: 'start', s: 40, w: 1, f: C.yellow, o: tdhk(u, t0, 0.5) }); });
+  g += txt(700, 706, '所以是「一個字一個字」寫出一段話', { s: 28, f: C.dim, o: tdhk(u, 8.0, 0.8) });
+  return g;
+}
+
+// ---------- s5 改了哪裡（一）：外加與新接 ----------
+const TDH_TOKS2 = { toks: ['評論', '題目', '客服', '配送'], marks: [0, 1, 1, 1] };
+function tdhN5(u) {
+  let g = head(u, '改了哪裡（一）', '骨幹不動，外加與新接');
+  const gr = tdhk(u, 1.4, 1.2);
+  g += `<g opacity="${tdhk(u, 0.3, 0.8).toFixed(3)}">${tdhArch(Object.assign({ vecOp: 1, rise: 1, gray: gr, frame: tdhk(u, 1.4, 1.0), lock: tdhk(u, 2.0, 1.0), lora: tdhk(u, 4.4, 1.0), head: tdhk(u, 8.0, 0.9), routes: P(u, 8.6, 11.2), headHl: 0, outDim: tdhk(u, 8.0, 1.0), outLink: 1 }, TDH_TOKS2))}</g>`;
+  g += txt(632, 414, '骨幹', { s: 30, w: 1, f: C.dim, o: tdhk(u, 2.0, 0.7) });
+  g += txt(100, 322, '最後一層的狀態', { c: 't-body', s: 24, f: C.dim, o: tdhk(u, 8.2, 0.7) });
+  g += card(700, 548, 820, 124, tdhk(u, 2.2, 0.8), [['骨幹：原本的整疊層（灰色＋鎖頭）', 30, C.chalk, true], ['旋鈕（模型裡的權重）全部鎖住，不轉', 26, C.dim, false, 't-body']], C.dim);
+  g += card(700, 396, 820, 124, tdhk(u, 4.6, 0.8), [['② 外加：小外掛 LoRA（黃色）', 30, C.yellow, true], ['貼在注意力和 MLP 旁邊，每一層都有', 26, C.chalk, false, 't-body']], C.yellow);
+  g += card(920, 205, 600, 156, tdhk(u, 8.2, 0.8), [['③ 新接：讀出頭（綠色）', 30, C.green, true], ['（也有人譯作決策頭，英文 head）', 24, C.dim, false, 't-body'], ['直接讀最後一層的狀態，不寫字', 26, C.chalk, false, 't-body']], C.green);
+  g += txt(100, 850, '示意圖：只展開一層，其餘摺起來；層數論文沒寫，不標', { c: 't-body', s: 24, f: C.dim, o: tdhk(u, 0.8, 0.8) });
+  return g;
+}
+// ---------- s6 改了哪裡（二）：不是層的兩處 ----------
+function tdhN6(u) {
+  let g = head(u, '改了哪裡（二）', '不是層的兩處');
+  g += `<g opacity="${tdhk(u, 0.3, 0.7).toFixed(3)}">${tdhArch(Object.assign({ vecOp: 1, rise: 1, gray: 1, frame: 1, lock: 1, lora: 1, head: 1, routes: 1, outDim: 1, outLink: 1, m1: tdhk(u, 1.0, 1.0), m4: tdhk(u, 3.0, 1.0) }, TDH_TOKS2))}</g>`;
+  g += txt(632, 414, '骨幹', { s: 30, w: 1, f: C.dim });
+  g += txt(660, 782, '① 輸入怎麼排', { s: 30, w: 1, f: C.blue, o: tdhk(u, 1.4, 0.7) });
+  g += txt(660, 818, '題目和選項接在文章後面；不是層', { c: 't-body', s: 24, f: C.dim, o: tdhk(u, 1.8, 0.7) });
+  g += txt(920, 236, '④ 訓練後做校準', { s: 30, w: 1, f: C.blue, o: tdhk(u, 3.4, 0.7) });
+  g += txt(920, 276, '在骨幹外面、訓練後才做；不是層', { c: 't-body', s: 24, f: C.dim, o: tdhk(u, 3.8, 0.7) });
+  g += txt(700, 480, '原本的旋鈕一個都沒動：', { s: 46, w: 1, f: C.yellow, o: tdhk(u, 5.6, 0.8) });
+  g += txt(700, 542, '旁邊外加、上面新接', { s: 46, w: 1, f: C.yellow, o: tdhk(u, 6.4, 0.8) });
+  g += txt(700, 616, '這是論文控制實驗的做法；', { s: 26, f: C.chalk, o: tdhk(u, 8.2, 0.8) });
+  g += txt(700, 654, '27B 模型改成全部旋鈕都訓練', { s: 26, f: C.chalk, o: tdhk(u, 8.2, 0.8) });
+  return g;
+}
+
+// ---------- s9 ② 上鎖與小外掛 ----------
+function tdhN9(u) {
+  let g = head(u, '② 中間各層', '上鎖與小外掛');
+  g += `<g opacity="${tdhk(u, 0.3, 0.7).toFixed(3)}">${tdhArch(Object.assign({ vecOp: 1, rise: 1, gray: 1, frame: 1, lock: 1, lora: tdhk(u, 3.0, 0.8), head: 1, routes: 1, outDim: 1, outLink: 1, focus: ['back', 'lora'] }, TDH_TOKS2))}</g>`;
+  g += txt(632, 414, '骨幹', { s: 30, w: 1, f: C.dim, o: 0.4 });
+  // 放大看一個注意力零件
+  const fo = tdhk(u, 0.8, 0.7), e = ease(P(u, 5.0, 4.0));
+  g += `<g opacity="${fo.toFixed(3)}">${box(920, 205, 600, 350, C.dim, 1, 'rgba(0,0,0,.12)')}</g>`;
+  g += txt(946, 250, '放大看：一個注意力零件', { s: 28, w: 1, o: fo });
+  const bo = tdhk(u, 1.2, 0.7);
+  g += `<g opacity="${bo.toFixed(3)}">${box(950, 280, 230, 120, C.dim, 1, 'rgba(0,0,0,.18)')}</g>` + txt(1065, 322, '注意力零件', { a: 'middle', s: 26, f: C.dim, o: bo });
+  [995, 1065, 1135].forEach((x, i) => { g += tdhKnob(x, 366, 18, [40, 110, 200][i], C.dim, bo); });
+  g += tdhLock(1158, 303, C.dim, tdhk(u, 1.8, 0.7));
+  g += txt(950, 440, '原本的旋鈕：鎖住', { c: 't-body', s: 24, f: C.dim, o: tdhk(u, 1.8, 0.7) });
+  const yo = tdhk(u, 3.0, 0.8);
+  g += `<g opacity="${yo.toFixed(3)}">${box(1260, 280, 230, 120, C.yellow, 1, 'rgba(242,193,78,.14)')}<path d="M1180,340 L1260,340" stroke="${C.yellow}" stroke-width="4" fill="none"/></g>` + txt(1375, 322, '小外掛', { a: 'middle', s: 26, w: 1, f: C.yellow, o: yo });
+  g += tdhKnob(1320, 366, 18, 20 + 130 * e, C.yellow, yo) + tdhKnob(1430, 366, 18, 200 - 100 * e, C.yellow, yo);
+  g += txt(1260, 440, '訓練時會轉', { c: 't-body', s: 24, f: C.yellow, o: tdhk(u, 4.0, 0.7) });
+  g += txt(946, 520, '每個注意力和 MLP 零件都掛了小外掛', { s: 26, w: 1, o: tdhk(u, 6.0, 0.8) });
+  // 圖例
+  [[C.dim, '灰色＋鎖頭：原本的旋鈕，訓練時不轉', 602, 3.0], [C.yellow, '黃色：小外掛，掛在每個注意力和 MLP 零件旁', 650, 6.4], [C.green, '綠色：讀出頭，和小外掛一起學', 698, 8.0]].forEach(([col, s, y, t0]) => {
+    const o = tdhk(u, t0, 0.7);
+    g += dot(730, y - 9, 10, col, o) + txt(756, y, s, { s: 28, w: 1, o });
+  });
+  // 對照：一般 LLM 全部重新訓練（灰）vs 這篇控制實驗（黃）
+  const co1 = tdhk(u, 9.0, 0.7), co2 = tdhk(u, 9.9, 0.7);
+  g += txt(700, 770, '常見的全量微調：', { s: 26, w: 1, f: C.dim, o: co1 }) + txt(912, 770, '原本旋鈕全部打開一起調（本篇 27B 就是這樣訓）', { s: 26, f: C.dim, o: co1 });
+  g += txt(700, 818, '這篇控制實驗：', { s: 26, w: 1, f: C.yellow, o: co2 }) + txt(886, 818, '原本旋鈕鎖住，只學小外掛＋讀出頭', { s: 26, f: C.chalk, o: co2 });
+  return g;
+}
+// ---------- s10 ③ 讀出頭：接在最上面 ----------
+function tdhN10(u) {
+  let g = head(u, '③ 讀出頭', '讀出頭：接在最上面');
+  g += `<g opacity="${tdhk(u, 0.3, 0.7).toFixed(3)}">${tdhArch(Object.assign({ vecOp: 1, rise: 1, gray: 1, frame: 1, lock: 1, lora: 1, head: 1, routes: 1, headHl: tdhk(u, 0.8, 0.8), outDim: 1, outLink: 1, focus: ['head', 'vec', 'out'] }, TDH_TOKS2))}</g>`;
+  g += txt(100, 322, '最後一層的狀態', { c: 't-body', s: 24, f: C.dim, o: tdhk(u, 2.6, 0.7) });
+  g += txt(920, 292, '讀出頭', { s: 60, w: 1, f: C.green, o: tdhk(u, 0.8, 0.8) });
+  g += txt(920, 346, '接在骨幹最上面的新零件', { s: 28, o: tdhk(u, 1.6, 0.8) });
+  g += txt(700, 470, '它讀的是：', { c: 't-body', s: 26, f: C.dim, o: tdhk(u, 2.8, 0.7) });
+  g += txt(700, 516, '每個字塊穿過所有層之後，', { s: 30, o: tdhk(u, 3.0, 0.7) });
+  g += txt(700, 562, '最後一層留下的那串數字', { s: 30, w: 1, f: C.chalk, o: tdhk(u, 3.2, 0.7) });
+  g += txt(700, 604, '（只取題目和各選項的位置）', { s: 26, f: C.dim, o: tdhk(u, 3.6, 0.7) });
+  g += txt(700, 664, '再把它讀成每個選項的分數', { s: 30, w: 1, f: C.green, o: tdhk(u, 4.6, 0.7) });
+  g += txt(700, 734, '原本挑下一個字的輸出層：這次不走', { s: 26, f: C.dim, o: tdhk(u, 5.8, 0.7) });
+  return g;
+}
+// ---------- s11 餘弦讀出頭本身長什麼樣（論文式 1–3：骨幹狀態先過一個共用正規化，投影後題目、選項各一個正規化，共三個）----------
+function tdhN11(u) {
+  let g = head(u, '③ 讀出頭', '餘弦讀出頭本身長什麼樣');
+  const X = [280, 720], names = ['題目', '選項'];
+  const s0 = tdhk(u, 0.4, 0.8), s1 = tdhk(u, 1.4, 0.7), s2 = tdhk(u, 2.8, 0.7), s3 = tdhk(u, 4.2, 0.7), s4 = tdhk(u, 5.6, 0.7), s5 = tdhk(u, 6.8, 0.7), s6 = tdhk(u, 7.8, 0.7), s7 = tdhk(u, 8.6, 0.7);
+  const nb = (x, y, w, h, op) => `<g opacity="${op.toFixed(3)}">${box(x, y, w, h, C.green, 1, 'rgba(143,209,138,.12)')}</g>`;
+  X.forEach((cx, i) => {
+    g += tdhVec(cx - 144, 790, 288, 32, 16, 1, i + 3, C.chalk, s0);
+    g += txt(cx, 856, `${names[i]}最後一個字的狀態`, { a: 'middle', s: 26, w: 1, f: C.chalk, o: s0 });
+    g += tdhLn(cx, 786, cx, 748, C.dim, s1, 1, 4, true);
+    g += tdhLn(cx, 698, cx, 672, C.dim, s2, 1, 4, true);
+    g += nb(cx - 150, 590, 300, 78, s2);
+    g += txt(cx, 626, `投影表（${names[i]}用）`, { a: 'middle', s: 28, w: 1, f: C.green, o: s2 });
+    g += txt(cx, 656, '1024 → 256', { a: 'middle', c: 't-body', s: 24, f: C.dim, o: s2 });
+    g += tdhLn(cx, 586, cx, 544, C.dim, s3, 1, 4, true);
+    g += tdhVec(cx - 36, 510, 72, 30, 6, 1, i + 5, C.chalk, s3);
+    g += txt(cx + 52, 532, '256 個數字', { a: 'start', c: 't-body', s: 24, f: C.dim, o: s3 });
+    g += tdhLn(cx, 506, cx, 478, C.dim, s4, 1, 4, true);
+    g += nb(cx - 100, 430, 200, 44, s4);
+    g += txt(cx, 461, `正規化（${names[i]}）`, { a: 'middle', s: 26, w: 1, f: C.green, o: s4 });
+  });
+  // 共用的第一個正規化：作用在骨幹最後一層的狀態，進投影表之前
+  g += nb(130, 702, 740, 42, s1) + txt(500, 731, '正規化（兩路共用）：先處理骨幹的狀態', { a: 'middle', s: 26, w: 1, f: C.green, o: s1 });
+  g += txt(500, 461, '共三個正規化', { a: 'middle', c: 't-body', s: 24, f: C.dim, o: s4 });
+  g += tdhLn(280, 426, 430, 404, C.dim, s5, 1, 4, true) + tdhLn(720, 426, 570, 404, C.dim, s5, 1, 4, true);
+  g += nb(330, 346, 340, 56, s5) + txt(500, 383, '方向一致度（餘弦）', { a: 'middle', s: 28, w: 1, f: C.green, o: s5 });
+  g += tdhLn(500, 342, 500, 316, C.dim, s6, 1, 4, true);
+  g += nb(400, 266, 200, 46, s6) + txt(500, 298, '× s（縮放值）', { a: 'middle', s: 26, w: 1, f: C.green, o: s6 });
+  g += tdhLn(500, 262, 500, 242, C.dim, s7, 1, 4, true);
+  g += txt(500, 228, '分數 ＝ s × 餘弦', { a: 'middle', s: 30, w: 1, f: C.yellow, o: s7 });
+  g += card(940, 205, 580, 216, tdhk(u, 9.4, 0.8), [['餘弦讀出頭：約 53 萬個旋鈕', 34, C.yellow, true], ['0.53M；約是骨幹（0.6B）的千分之一', 28, C.chalk, false, 't-body'], ['核算：2×256×1024≈52 萬＋係數', 24, C.dim, false, 't-body'], ['不含小外掛', 28, C.orange, true]], C.green);
+  g += card(940, 444, 580, 232, tdhk(u, 11.4, 0.8), [['五種讀出頭，大小差很多', 30, C.chalk, true], ['有的很大：Clef 27.3M', 28, C.chalk, false, 't-body'], ['有的完全不加新旋鈕：', 28, C.chalk, false, 't-body'], ['LM 字母讀出 0', 28, C.chalk, false, 't-body'], ['（M＝百萬個旋鈕）', 24, C.dim, false, 't-body']], C.dim);
+  return g;
+}
+
+// ===== 場景包裝：範本的 .t-chalk／.t-body 以 CSS fill 蓋掉 SVG fill 屬性，這裡把 fill 同步寫進 style，讓 txt() 的 f 顏色生效 =====
+// k＝沿用第一版場景時的時間壓縮倍數（第一版段長 ÷ 第二版段長）；hl＝右上角縮圖要亮起來的部位（null＝不放縮圖）
+const tdhpaint = (svg) => svg.replace(/<text ([^>]*?)fill="([^"]+)"/g, '<text $1style="fill:$2" fill="$2"');
+const tdhWrap = (fn, k = 1, hl = null) => (u) => { TDH_TR = hl ? 1360 : 1540; return tdhpaint(fn(u * k) + (hl ? tdhThumb(hl) : '')); };
+const tdhW1 = tdhWrap(tdhN1);
+function s1(u) { return tdhW1(u); }
+const tdhW2 = tdhWrap(tdhN2);
+function s2(u) { return tdhW2(u); }
+const tdhW3 = tdhWrap(tdh1, 1.25);
+function s3(u) { return tdhW3(u); }
+const tdhW4 = tdhWrap(tdh2, 1.25);
+function s4(u) { return tdhW4(u); }
+const tdhW5 = tdhWrap(tdhN5);
+function s5(u) { return tdhW5(u); }
+const tdhW6 = tdhWrap(tdhN6);
+function s6(u) { return tdhW6(u); }
+const tdhW7 = tdhWrap(tdh6, 1.2, ['input']);
+function s7(u) { return tdhW7(u); }
+const tdhW8 = tdhWrap(tdh7, 1.25, ['input']);
+function s8(u) { return tdhW8(u); }
+const tdhW9 = tdhWrap(tdhN9);
+function s9(u) { return tdhW9(u); }
+const tdhW10 = tdhWrap(tdhN10);
+function s10(u) { return tdhW10(u); }
+const tdhW11 = tdhWrap(tdhN11, 1, ['head']);
+function s11(u) { return tdhW11(u); }
+const tdhW12 = tdhWrap(tdh3, 1, ['input', 'vec', 'head']);
+function s12(u) { return tdhW12(u); }
+const tdhW13 = tdhWrap(tdh4, 1.2, ['head']);
+function s13(u) { return tdhW13(u); }
+const tdhW14 = tdhWrap(tdh5, 1.2, ['head']);
+function s14(u) { return tdhW14(u); }
+const tdhW15 = tdhWrap(tdh9, 1.35, ['calib']);
+function s15(u) { return tdhW15(u); }
+const tdhW16 = tdhWrap(tdh10, 1.3, ['calib']);
+function s16(u) { return tdhW16(u); }
+const tdhW17 = tdhWrap(tdh11, 1.2, ['head']);
+function s17(u) { return tdhW17(u); }
+const tdhW18 = tdhWrap(tdh12, 1.2, ['back']);
+function s18(u) { return tdhW18(u); }
+const tdhW19 = tdhWrap(tdh8, 1.1, ['input']);
+function s19(u) { return tdhW19(u); }
+const tdhW20 = tdhWrap(tdh14, 1, ['input', 'vec', 'back', 'lora', 'out', 'head', 'calib']);
+function s20(u) { return tdhW20(u); }
+
+// ===== 動手試試（放在播放區下方、章節之前；與舞台無關：不影響 seek，不用計時器）=====
+// 拖動「題目箭頭」，三個選項的餘弦、分數、機率由角度即時算出。s 以唯讀標示。
+(function tdhBuildLab() {
+  const anchor = document.getElementById('chapters');
+  if (!anchor) return;
+  const S = 10, CX = 235, CY = 330, QL = 205, OL = 190;
+  const OPTS = [
+    { n: '客服', a: -70, c: '#7fb6d9' },
+    { n: '價格', a: 120, c: '#e8875b' },
+    { n: '產品品質', a: 35, c: '#8fd18a' },
+  ];
+  let q = 50;
+  const num = (v, d) => { const s = Math.abs(v).toFixed(d); return (v < 0 && Number(s) !== 0 ? '−' : '') + s; };
+  const rad = (d) => d * Math.PI / 180;
+  const norm360 = (d) => ((d % 360) + 360) % 360;
+  const style = document.createElement('style');
+  style.textContent = `
+.tdh-lab{border:2px solid rgba(239,233,216,.25);border-radius:14px;padding:16px 18px 18px;background:rgba(0,0,0,.12)}
+.tdh-lab h2{font-family:var(--font-chalk);font-size:1.3rem;margin:0 0 6px;color:var(--yellow)}
+.tdh-lab p{margin:0 0 10px;color:var(--chalk-dim);font-size:.95rem}
+#tdh-svg{display:block;width:100%;max-width:1100px;margin:0 auto;height:auto;touch-action:none;user-select:none;-webkit-user-select:none}
+#tdh-svg text{font-family:var(--font-body);fill:var(--chalk)}
+#tdh-svg .tdh-h:focus-visible{outline:none;stroke:#fff;stroke-width:5}
+.tdh-s{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;margin:10px 0 4px;color:var(--chalk)}
+.tdh-s input{width:min(280px,60vw)}
+.tdh-s span{color:var(--chalk-dim);font-size:.9rem}
+.tdh-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+html.embed .tdh-lab{display:none}`;
+  document.head.appendChild(style);
+  const sec = document.createElement('section');
+  sec.className = 'tdh-lab';
+  sec.setAttribute('aria-labelledby', 'tdh-lab-h');
+  let svg = '';
+  // 平面：導引圓、軸線、選項箭頭（固定）
+  svg += `<circle cx="${CX}" cy="${CY}" r="225" fill="rgba(0,0,0,.12)" stroke="#a9b3a6" stroke-width="3" stroke-dasharray="6 10"/>`;
+  svg += `<text x="${CX}" y="${CY + 312}" text-anchor="middle" font-size="22" style="fill:#a9b3a6">示意：實際是 256 維，這裡只畫 2 維</text>`;
+  OPTS.forEach((o) => {
+    const ex = CX + OL * Math.cos(rad(o.a)), ey = CY - OL * Math.sin(rad(o.a)), sa = Math.atan2(ey - CY, ex - CX);
+    const pt = (d) => `${(ex - 20 * Math.cos(sa + d)).toFixed(1)},${(ey - 20 * Math.sin(sa + d)).toFixed(1)}`;
+    svg += `<line x1="${CX}" y1="${CY}" x2="${(ex - 14 * Math.cos(sa)).toFixed(1)}" y2="${(ey - 14 * Math.sin(sa)).toFixed(1)}" stroke="${o.c}" stroke-width="6" stroke-linecap="round"/><polygon points="${ex.toFixed(1)},${ey.toFixed(1)} ${pt(0.42)} ${pt(-0.42)}" fill="${o.c}"/>`;
+    const c = Math.cos(rad(o.a)), sn = Math.sin(rad(o.a)), mid = Math.abs(c) < 0.45;
+    const lx = CX + 250 * c + (mid ? 0 : (c > 0 ? 10 : -10)), ly = CY - 250 * sn + (mid ? (sn > 0 ? -8 : 30) : 9), anchor = mid ? 'middle' : (c > 0 ? 'start' : 'end');
+    svg += `<text x="${lx.toFixed(1)}" y="${ly.toFixed(1)}" text-anchor="${anchor}" font-size="28" font-weight="700" style="fill:${o.c}">${o.n}</text>`;
+  });
+  svg += `<circle cx="${CX}" cy="${CY}" r="8" fill="#a9b3a6"/>`;
+  // 題目箭頭（可拖動）
+  svg += `<line id="tdh-ql" x1="${CX}" y1="${CY}" x2="${CX}" y2="${CY}" stroke="#f2c14e" stroke-width="8" stroke-linecap="round"/><polygon id="tdh-qp" points="0,0 0,0 0,0" fill="#f2c14e"/>`;
+  svg += `<circle id="tdh-qh" class="tdh-h" tabindex="0" role="slider" aria-label="題目箭頭的方向（度）" aria-valuemin="0" aria-valuemax="360" cx="0" cy="0" r="26" fill="rgba(242,193,78,.28)" stroke="#f2c14e" stroke-width="4" style="cursor:grab"/>`;
+  svg += `<text id="tdh-qt" text-anchor="middle" font-size="22" font-weight="700" style="fill:#f2c14e;pointer-events:none">題目</text>`;
+  // 右側：三個選項的方向一致度計與數值
+  svg += `<text x="560" y="64" font-size="26" font-weight="700">方向一致度計（餘弦，−1 到 1）；分數 ＝ s × 餘弦</text>`;
+  OPTS.forEach((o, i) => {
+    const y0 = 100 + i * 120;
+    svg += `<text x="560" y="${y0 + 30}" font-size="28" font-weight="700" style="fill:${o.c}">${o.n}</text>`;
+    svg += `<text x="720" y="${y0 + 30}" font-size="24">夾角 <tspan id="tdh-a${i}">0</tspan>°</text>`;
+    svg += `<text x="880" y="${y0 + 30}" font-size="24">餘弦 <tspan id="tdh-c${i}">0</tspan></text>`;
+    svg += `<text x="1040" y="${y0 + 30}" font-size="24">分數 <tspan id="tdh-s${i}">0</tspan></text>`;
+    svg += `<line x1="600" y1="${y0 + 68}" x2="1130" y2="${y0 + 68}" stroke="#a9b3a6" stroke-width="4"/>`;
+    [[-1, '−1', 600], [0, '0', 865], [1, '1', 1130]].forEach(([, l, x]) => { svg += `<line x1="${x}" y1="${y0 + 58}" x2="${x}" y2="${y0 + 78}" stroke="#a9b3a6" stroke-width="3"/><text x="${x}" y="${y0 + 104}" text-anchor="middle" font-size="22" style="fill:#a9b3a6">${l}</text>`; });
+    svg += `<line id="tdh-mf${i}" x1="865" y1="${y0 + 68}" x2="865" y2="${y0 + 68}" stroke="${o.c}" stroke-width="10" stroke-linecap="round"/><circle id="tdh-mk${i}" cx="865" cy="${y0 + 68}" r="13" fill="${o.c}" stroke="#1a2b23" stroke-width="3"/>`;
+  });
+  // 下方：softmax 機率直條
+  svg += `<text x="560" y="506" font-size="26" font-weight="700" style="fill:#f2c14e">softmax → 機率（只在這三個選項之間）</text>`;
+  svg += `<line x1="600" y1="710" x2="1130" y2="710" stroke="#a9b3a6" stroke-width="3"/>`;
+  OPTS.forEach((o, i) => {
+    const cx = 700 + i * 165;
+    svg += `<rect id="tdh-b${i}" x="${cx - 50}" y="710" width="100" height="0" rx="6" fill="${o.c}"/>`;
+    svg += `<text id="tdh-p${i}" x="${cx}" y="700" text-anchor="middle" font-size="28" font-weight="700" style="fill:${o.c}">0%</text>`;
+    svg += `<text x="${cx}" y="746" text-anchor="middle" font-size="26">${o.n}</text>`;
+  });
+  sec.innerHTML = `<h2 id="tdh-lab-h">動手試試：拖動題目箭頭</h2>
+<p>用滑鼠或手指拖動黃色的「題目」圓點（題目箭頭會跟著轉；也可以點選圓點後，用左右方向鍵轉動），看三個選項的餘弦、分數和機率怎麼變。方向越一致，分數越高。</p>
+<svg id="tdh-svg" viewBox="0 0 1200 770" role="group" aria-label="動手試試：拖動題目箭頭，查看三個選項的餘弦、分數與機率">${svg}</svg>
+<div class="tdh-s"><label for="tdh-sin">s（縮放值）＝ ${S}</label><input id="tdh-sin" type="range" min="0" max="100" value="${S}" disabled aria-disabled="true"><span>初值示意；實際由訓練學到（上限 100），這裡不能調。</span></div>
+<p>示意：選項箭頭的位置是示意，餘弦、分數、機率由角度真的算出；softmax 只在同一題的選項之間做。</p>
+<p class="tdh-sr" id="tdh-sr" aria-live="polite"></p>`;
+  anchor.before(sec);
+  const $ = (id) => document.getElementById(id);
+  const svgEl = $('tdh-svg');
+  function values() {
+    const cos = OPTS.map((o) => Math.cos(rad(q - o.a)));
+    const sc = cos.map((c) => S * c), m = Math.max(...sc), e = sc.map((x) => Math.exp(x - m)), sum = e.reduce((a, b) => a + b, 0);
+    return OPTS.map((o, i) => ({ n: o.n, ang: (() => { let d = norm360(q - o.a); return d > 180 ? 360 - d : d; })(), cos: cos[i], score: sc[i], p: e[i] / sum }));
+  }
+  function update() {
+    const ex = CX + QL * Math.cos(rad(q)), ey = CY - QL * Math.sin(rad(q)), sa = Math.atan2(ey - CY, ex - CX);
+    const pt = (d) => `${(ex - 22 * Math.cos(sa + d)).toFixed(1)},${(ey - 22 * Math.sin(sa + d)).toFixed(1)}`;
+    $('tdh-ql').setAttribute('x2', (ex - 15 * Math.cos(sa)).toFixed(1)); $('tdh-ql').setAttribute('y2', (ey - 15 * Math.sin(sa)).toFixed(1));
+    $('tdh-qp').setAttribute('points', `${ex.toFixed(1)},${ey.toFixed(1)} ${pt(0.42)} ${pt(-0.42)}`);
+    $('tdh-qh').setAttribute('cx', ex.toFixed(1)); $('tdh-qh').setAttribute('cy', ey.toFixed(1));
+    $('tdh-qh').setAttribute('aria-valuenow', String(Math.round(norm360(q))));
+    $('tdh-qt').setAttribute('x', ex.toFixed(1)); $('tdh-qt').setAttribute('y', (ey + 8).toFixed(1));
+    const v = values();
+    v.forEach((r, i) => {
+      $('tdh-a' + i).textContent = String(Math.round(r.ang));
+      $('tdh-c' + i).textContent = num(r.cos, 2);
+      $('tdh-s' + i).textContent = num(r.score, 1);
+      const y0 = 100 + i * 120, mx = 865 + 265 * r.cos;
+      $('tdh-mk' + i).setAttribute('cx', mx.toFixed(1));
+      $('tdh-mf' + i).setAttribute('x2', mx.toFixed(1));
+      const h = r.p * 150;
+      $('tdh-b' + i).setAttribute('y', (710 - h).toFixed(1)); $('tdh-b' + i).setAttribute('height', h.toFixed(1));
+      $('tdh-p' + i).setAttribute('y', (710 - h - 12).toFixed(1)); $('tdh-p' + i).textContent = (r.p * 100).toFixed(1) + '%';
+    });
+    const top = v.reduce((a, b) => (b.p > a.p ? b : a));
+    $('tdh-sr').textContent = `題目箭頭 ${Math.round(norm360(q))} 度；機率最高：${top.n}，${(top.p * 100).toFixed(1)}%`;
+  }
+  function pointerAngle(ev) {
+    const r = svgEl.getBoundingClientRect(), k = 1200 / r.width;
+    const x = (ev.clientX - r.left) * k, y = (ev.clientY - r.top) * k;
+    return Math.atan2(CY - y, x - CX) * 180 / Math.PI;
+  }
+  let dragging = false;
+  svgEl.addEventListener('pointerdown', (ev) => {
+    const r = svgEl.getBoundingClientRect(), k = 1200 / r.width;
+    const x = (ev.clientX - r.left) * k, y = (ev.clientY - r.top) * k;
+    if (Math.hypot(x - CX, y - CY) > 260) return;
+    dragging = true; try { svgEl.setPointerCapture(ev.pointerId); } catch (e) { /* 部分環境不支援 */ }
+    q = pointerAngle(ev); update(); ev.preventDefault();
+  });
+  svgEl.addEventListener('pointermove', (ev) => { if (!dragging) return; q = pointerAngle(ev); update(); });
+  const stop = () => { dragging = false; };
+  svgEl.addEventListener('pointerup', stop); svgEl.addEventListener('pointercancel', stop);
+  $('tdh-qh').addEventListener('keydown', (ev) => {
+    if (ev.key === 'ArrowLeft' || ev.key === 'ArrowDown') { q += 5; update(); ev.preventDefault(); }
+    else if (ev.key === 'ArrowRight' || ev.key === 'ArrowUp') { q -= 5; update(); ev.preventDefault(); }
+    ev.stopPropagation();
+  });
+  // 供自動檢查讀取（不影響舞台）
+  window.tdhLab = { setAngle: (d) => { q = d; update(); }, angle: () => q, values };
+  update();
+})();
+
+const SEGS = [
+  { len: 12, grp: "一般的 LLM", name: "字塊穿過很多層", scene: s1,
+    cap: "（一般 LLM 的通用結構）文字切成<b>字塊</b>，每個字塊帶一串數字，由下往上穿過<b>很多層</b>；每層有<b>注意力</b>（回頭看）和 <b>MLP</b>（消化整理）。" },
+  { len: 10, grp: "一般的 LLM", name: "輸出層：一個字一個字寫", scene: s2,
+    cap: "（一般 LLM 的通用結構）最上面一層的狀態交給<b>輸出層</b>，替下一個字的候選打分，挑一個寫出來；再算下一個，所以是<b>一個字一個字</b>寫。（候選為示意）" },
+  { len: 8, grp: "這篇要做的事", name: "三道選擇題", scene: s3,
+    cap: "這篇的模型讀一則背包評論，回答<b>三道選擇題</b>：是非題、單選題、評分題，每題都有固定的選項。（論文圖 4 的例子）" },
+  { len: 8, grp: "這篇要做的事", name: "只輸出機率", scene: s4,
+    cap: "一般 LLM 會寫出一句話回答（示意）；這篇的模型<b>不寫字</b>，只替<b>每個選項</b>輸出一個機率。（句子與機率數字是示意）" },
+  { len: 14, grp: "改了哪裡", name: "外加與新接", scene: s5,
+    cap: "原本整疊的層叫<b>骨幹</b>，旋鈕（權重）鎖住不動；旁邊<b>外加</b>小外掛，最上面<b>新接</b>讀出頭（也有人譯作決策頭，英文 head）。" },
+  { len: 12, grp: "改了哪裡", name: "不是層的兩處", scene: s6,
+    cap: "再補兩處<b>不是層</b>的改變：①輸入怎麼排、④訓練後的校準。<b>原本的旋鈕一個都沒動</b>；這是控制實驗的做法，27B 模型改成全部旋鈕都訓練。" },
+  { len: 10, grp: "① 輸入的排法", name: "老師改考卷", scene: s7,
+    cap: "① 輸入的排法。比喻：老師改考卷。一般 LLM 也能一次或分題問，但會寫字；這篇<b>排法 A 同一段</b>讀一次、<b>排法 B 一題一段</b>每題重讀，都不寫字。" },
+  { len: 8, grp: "① 輸入的排法", name: "一樣準，成本不同", scene: s8,
+    cap: "兩種排法都是這篇的模型：準確率只差 −0.08 個百分點，但一題一段耗時多得多；<b>訓練時間</b>差距主要來自提示方式，不是讀出頭。" },
+  { len: 12, grp: "② 中間各層", name: "上鎖與小外掛", scene: s9,
+    cap: "② 對照：常見的<b>全量微調</b>把每個旋鈕都打開一起調（本篇 27B 就是這樣訓）；這篇控制實驗把旋鈕<b>全部鎖住</b>，只學<b>小外掛</b>和讀出頭。" },
+  { len: 8, grp: "③ 讀出頭", name: "讀出頭：接在最上面", scene: s10,
+    cap: "③ 讀出頭接在最上面，直接讀骨幹<b>最後一層的狀態</b>，讀成每個選項的分數；整個過程不寫字，原本挑下一個字的那條路這次不走。" },
+  { len: 14, grp: "③ 讀出頭", name: "餘弦讀出頭本身長什麼樣", scene: s11,
+    cap: "餘弦讀出頭很小（以 0.6B 骨幹為例）：共用正規化、兩張<b>投影表</b>、各一個正規化、縮放值 s，共<b>約 53 萬個旋鈕</b>，不含小外掛。" },
+  { len: 12, grp: "③ 讀出頭", name: "讀一次，取最後一個字", scene: s12,
+    cap: "評論、題目、選項接成一段，交給骨幹<b>只讀一次</b>；再取出題目和每個選項「<b>最後一個字</b>」在最後一層的狀態。最後一個字讀過前面全部，所以取它。" },
+  { len: 10, grp: "③ 讀出頭", name: "變成箭頭", scene: s13,
+    cap: "把每個狀態<b>投影</b>成一串數字，畫成一支<b>箭頭</b>。比喻：方向一致度計量的是夾角的餘弦，越一致越接近 1。（角度示意；投影後實際是 256 維）" },
+  { len: 10, grp: "③ 讀出頭", name: "分數與機率", scene: s14,
+    cap: "分數＝<b>s × 餘弦</b>（s 是訓練學到的縮放值，這裡用初值 10 示意），再<b>只在同一題的選項之間</b>換成機率；一般 LLM 則是在所有字裡比。" },
+  { len: 8, grp: "④ 校準", name: "氣象預報比喻", scene: s15,
+    cap: "④ 校準。比喻：預報說「七成會下雨」，十次裡大約七次真的下雨，才叫<b>說得準</b>。校準就是讓模型的「幾成把握」說得準。" },
+  { len: 8, grp: "④ 校準", name: "同一組分數，溫度前後", scene: s16,
+    cap: "這篇在訓練後調一次<b>溫度</b>：分數除以溫度，機率數字改變，<b>名次和準確率不變</b>；一般 LLM 聊天的「溫度」控制寫字隨機程度。（溫度值示意）" },
+  { len: 10, grp: "主要發現", name: "五種讀出頭", scene: s17,
+    cap: "五種讀出頭準確率差距<b>都在事先訂的 1 個百分點內</b>；LM 字母最接近一般 LLM，讀出頭新參數 0（仍學小外掛）。（Qwen3-0.6B）" },
+  { len: 10, grp: "主要發現", name: "換骨幹模型", scene: s18,
+    cap: "這篇模型的骨幹（＝一般 LLM 本體 Qwen3）由 0.6B 換成 4B，準確率都上升；只跑一個種子、8B 以上條件不同，<b>不能外推「越大越好」</b>。" },
+  { len: 10, grp: "要小心的地方", name: "代價：後面的題看得到前面的題", scene: s19,
+    cap: "代價：<b>這篇的排法 A 同一段</b>裡，後面的題<b>看得到前面的題</b>，答案會互相影響；27B 順序測試得 25.8 分（見原文 §7），非控制實驗。" },
+  { len: 10, grp: "要小心的地方", name: "使用條件", scene: s20,
+    cap: "使用條件：評分題的準確率偏低、只測英文、只跑一個隨機種子；8B 以上和 27B 的實驗條件不同。" },
+];
+
+// ===================== 工具（通常不用改）=====================
+const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
+const P = (u, a, b) => clamp((u - a) / (b - a), 0, 1);           // u 在 [a,b] 的進度 0–1
+const ease = (x) => x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+const lerp = (a, b, k) => a + (b - a) * k;
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+function rng(seed) { let s = seed >>> 0; return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296); } // 固定種子亂數
+function txt(x, y, s, o = {}) {
+  const a = o.a || 'start', size = o.s || 32, fill = o.f || 'var(--chalk)', op = o.o ?? 1, w = o.w ? 700 : 400, cls = o.c || 't-chalk';
+  return `<text x="${x}" y="${y}" class="${cls}" font-size="${size}" font-weight="${w}" text-anchor="${a}" fill="${fill}" opacity="${op}">${esc(s)}</text>`;
+}
+function box(x, y, w, h, stroke = 'var(--chalk)', op = 1, fill = 'none') {
+  return `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="18" fill="${fill}" stroke="${stroke}" stroke-width="3" opacity="${op}"/>`;
+}
+function head(u, kicker, title) {
+  const o = ease(P(u, 0, 0.8));
+  return txt(80, 90, kicker, { c: 't-body', s: 24, f: 'var(--chalk-dim)', o }) + txt(80, 150, title, { s: 50, w: 1, o });
+}
+
+let acc = 0; SEGS.forEach((s) => { s.a = acc; acc += s.len; s.b = acc; });
+window.DURATION = acc;
+window.SEGS = SEGS.map(({ len, grp, name, cap, a, b }) => ({ len, grp, name, cap, a, b }));
+const stage = document.getElementById('stage'), capEl = document.getElementById('caption');
+const segIndex = (t) => { for (let i = 0; i < SEGS.length; i++) if (t < SEGS[i].b) return i; return SEGS.length - 1; };
+window.seek = async function (t) {
+  t = clamp(Number(t) || 0, 0, window.DURATION);
+  const i = segIndex(t), s = SEGS[i];
+  const u = t - s.a;
+  // 段落切換時淡入淡出（只由 t 決定）
+  const fade = Math.min(P(u, 0, 0.35), i === SEGS.length - 1 ? 1 : 1 - P(u, s.len - 0.35, s.len));
+  stage.innerHTML = `<g opacity="${fade.toFixed(3)}">${s.scene(u)}</g>` +
+    txt(1520, 870, `${i + 1} / ${SEGS.length}・${s.grp}・${s.name}`, { a: 'end', c: 't-body', s: 18, f: 'var(--chalk-dim)' });
+  capEl.innerHTML = s.cap; // 字幕只來自本檔 SEGS（作者撰寫、只含 <b>）
+  return true;
+};
+window.ready = Promise.all([document.fonts ? document.fonts.ready.catch(() => null) : null]);
+
+// ===================== 播放器外殼（只呼叫 seek）=====================
+document.title = META.title;
+document.getElementById('title').textContent = META.title;
+document.getElementById('subtitle').textContent = META.subtitle;
+document.getElementById('note').textContent = META.note;
+stage.setAttribute('aria-label', META.ariaLabel);
+const works = document.getElementById('works');
+if (!META.works.length) document.querySelector('.works').hidden = true;
+for (const [label, desc, href] of META.works) {
+  const li = document.createElement('li'), a = document.createElement('a'), sp = document.createElement('span');
+  a.href = href; a.textContent = label; a.target = '_blank'; a.rel = 'noopener'; sp.textContent = desc;
+  li.append(a, sp); works.append(li);
+}
+const playBtn = document.getElementById('play'), scrub = document.getElementById('scrub'), timeEl = document.getElementById('time');
+scrub.max = window.DURATION;
+// 分段刻度：每段分界一條細線（段落起點／總長）；刻度只畫在 #seekMarks，不影響 range 本身
+const playerMarks = document.getElementById('seekMarks');
+SEGS.forEach((s, i) => { if (i > 0) { const d = document.createElement('i'); d.style.left = (s.a / window.DURATION * 100) + '%'; playerMarks.append(d); } });
+// 進度條列收合：預設收起；只有獨立播放（非 embed）才讀寫 localStorage 的 UI 狀態，embed 一律不碰；不可用時只留在記憶體
+const playerEmbed = document.documentElement.classList.contains('embed');
+const playerUiGet = (k) => { if (playerEmbed) return false; try { return localStorage.getItem(k) === '1'; } catch { return false; } };
+const playerUiSet = (k, v) => { if (playerEmbed) return; try { localStorage.setItem(k, v ? '1' : '0'); } catch { /* 不可用時只留在記憶體 */ } };
+let playerSeekOpen = playerUiGet('anim.ui.seek');
+const playerToggle = document.getElementById('toggleSeek'), playerSeekRow = document.getElementById('seekrow');
+function playerApplyUi() {
+  playerSeekRow.hidden = !playerSeekOpen;
+  playerToggle.setAttribute('aria-expanded', String(playerSeekOpen));
+  playerToggle.textContent = playerSeekOpen ? '進度條 ▾' : '進度條 ▸';
+}
+playerToggle.onclick = () => { playerSeekOpen = !playerSeekOpen; playerUiSet('anim.ui.seek', playerSeekOpen); playerApplyUi(); };
+playerApplyUi();
+// ===== 標註工具（手寫筆跡＋文字；以段落為單位、只存在記憶體、不送網路）=====
+// 與研習平台頁同一套操作：畫筆、文字、5 色色票、收回上一筆、清除本段標註；「標註工具 ▸／▾」可收合（預設收起，鍵 anim.ui.ink）。
+// ?embed=1 完全不啟用（研習平台自己有標註）。座標一律存 0–1 的相對位置，舞台縮放或長寬比改變時筆跡仍落在同一處。
+(() => {
+  if (document.documentElement.classList.contains('embed')) return;
+  const stageEl = document.getElementById('stage') || document.getElementById('c');
+  const ctl = document.querySelector('.controls') || document.getElementById('bar');
+  if (!stageEl || !ctl || typeof window.seek !== 'function') return;
+  const COLORS = ['#efe9d8', '#f2c14e', '#e8875b', '#7fb6d9', '#8fd18a'];
+  const ends = typeof SEGS !== 'undefined' ? SEGS.map((s) => s.b) : TIMING.map((s) => s.end);
+  const segOf = (t) => { for (let i = 0; i < ends.length; i++) if (t < ends[i]) return i; return ends.length - 1; };
+  const uiGet = () => { try { return localStorage.getItem('anim.ui.ink') === '1'; } catch { return false; } };
+  const uiSet = (v) => { try { localStorage.setItem('anim.ui.ink', v ? '1' : '0'); } catch { /* 不可用時只留在記憶體 */ } };
+  const mk = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
+  const store = new Map(); // 段落索引 → [{k:'s',color,pts} | {k:'l',x,y,text,color}]（依畫下順序）
+  const items = (i) => { let a = store.get(i); if (!a) store.set(i, (a = [])); return a; };
+  let seg = 0, tool = null, penColor = COLORS[1], drawing = null, labelAt = null, open = uiGet();
+
+  // 標註層：有 .board 就掛在木框內（與 SVG 同尺寸）；沒有（如純 canvas 舞台）就掛在舞台父層並追蹤舞台矩形
+  const board = stageEl.closest('.board'), host = board || stageEl.parentElement;
+  if (!board) host.style.position = 'relative';
+  const layer = mk('div', 'annoLayer'), cv = mk('canvas'), labels = mk('div', 'annoLabels'), inp = mk('input', 'annoInput');
+  cv.setAttribute('aria-label', '標註區');
+  inp.type = 'text'; inp.maxLength = 60; inp.hidden = true; inp.placeholder = '輸入文字，按 Enter 放上；Esc 取消'; inp.setAttribute('aria-label', '文字標註');
+  layer.append(cv, labels, inp); host.append(layer);
+  const ctx = cv.getContext('2d');
+
+  // 工具列（控制列第三列）與切換鈕
+  const toggle = mk('button', '', '標註工具 ▸'), row = mk('div', 'annoRow');
+  toggle.id = 'toggleInk'; toggle.type = 'button'; toggle.setAttribute('aria-controls', 'annoTools'); toggle.setAttribute('aria-expanded', 'false');
+  row.id = 'annoTools'; row.hidden = true;
+  const penBtn = mk('button', '', '畫筆'), textBtn = mk('button', '', '文字'), sw = mk('span', 'annoSwatches'), undoBtn = mk('button', '', '收回上一筆'), clearBtn = mk('button', '', '清除本段標註');
+  for (const b of [penBtn, textBtn, undoBtn, clearBtn]) b.type = 'button';
+  penBtn.setAttribute('aria-pressed', 'false'); textBtn.setAttribute('aria-pressed', 'false');
+  const swBtns = COLORS.map((c, i) => {
+    const b = mk('button', 'annoSwatch'); b.type = 'button'; b.style.background = c; b.setAttribute('aria-label', `顏色 ${i + 1}`); b.setAttribute('aria-pressed', c === penColor ? 'true' : 'false');
+    b.onclick = () => { penColor = c; swBtns.forEach((x) => x.setAttribute('aria-pressed', x === b ? 'true' : 'false')); if (labelAt) { inp.style.color = c; inp.focus(); } else if (!tool) setTool('pen'); };
+    sw.append(b); return b;
+  });
+  row.append(penBtn, textBtn, sw, undoBtn, clearBtn);
+  const seekToggle = document.getElementById('toggleSeek');
+  if (seekToggle && seekToggle.parentNode === ctl) seekToggle.after(toggle); else ctl.append(toggle);
+  ctl.append(row);
+
+  function fit() {
+    if (!board) { layer.style.inset = 'auto'; Object.assign(layer.style, { left: stageEl.offsetLeft + 'px', top: stageEl.offsetTop + 'px', width: stageEl.offsetWidth + 'px', height: stageEl.offsetHeight + 'px' }); }
+    const w = layer.clientWidth, h = layer.clientHeight, d = window.devicePixelRatio || 1;
+    layer.style.setProperty('--u', (w / 1600) + 'px');
+    cv.width = Math.max(1, Math.round(w * d)); cv.height = Math.max(1, Math.round(h * d));
+    redraw();
+  }
+  function strokePath(s) {
+    const p = s.pts, W = cv.width, H = cv.height, d = W / (layer.clientWidth || W);
+    if (p.length < 4) return;
+    ctx.strokeStyle = s.color; ctx.lineWidth = Math.max(2 * d, 5 * W / 1600); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    ctx.beginPath(); ctx.moveTo(p[0] * W, p[1] * H);
+    for (let i = 2; i < p.length; i += 2) ctx.lineTo(p[i] * W, p[i + 1] * H);
+    ctx.stroke();
+  }
+  function redraw() {
+    ctx.clearRect(0, 0, cv.width, cv.height);
+    for (const it of items(seg)) if (it.k === 's') strokePath(it);
+    if (drawing && drawing.seg === seg) strokePath(drawing);
+  }
+  function renderLabels() {
+    labels.replaceChildren(...items(seg).filter((i) => i.k === 'l').map((l) => {
+      const d = mk('div', 'annoLabel', l.text);
+      d.style.left = (l.x * 100) + '%'; d.style.top = (l.y * 100) + '%'; d.style.color = l.color; d.style.borderColor = l.color;
+      return d;
+    }));
+  }
+  function setTool(t) {
+    tool = t;
+    penBtn.setAttribute('aria-pressed', t === 'pen' ? 'true' : 'false');
+    textBtn.setAttribute('aria-pressed', t === 'text' ? 'true' : 'false');
+    cv.classList.toggle('on', !!t); cv.classList.toggle('text-mode', t === 'text');
+    if (t !== 'text') closeInput();
+  }
+  function openInput(x, y) {
+    labelAt = { x, y, seg };
+    inp.value = ''; inp.style.left = (Math.min(x, 0.62) * 100) + '%'; inp.style.top = (Math.max(0.05, Math.min(y, 0.95)) * 100) + '%'; inp.style.color = penColor;
+    inp.hidden = false; requestAnimationFrame(() => inp.focus());
+  }
+  function closeInput() { inp.hidden = true; labelAt = null; }
+  function norm(e) {
+    const r = cv.getBoundingClientRect();
+    return [Math.round(Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)) * 10000) / 10000, Math.round(Math.max(0, Math.min(1, (e.clientY - r.top) / r.height)) * 10000) / 10000];
+  }
+  function endStroke() {
+    if (!drawing) return;
+    const s = drawing; drawing = null;
+    if (s.pts.length === 2) s.pts.push(s.pts[0] + 1 / 1600, s.pts[1] + 1 / 900); // 點一下也留下一個點
+    items(s.seg).push(s);
+    if (s.seg === seg) redraw();
+  }
+  cv.addEventListener('pointerdown', (e) => {
+    if (!tool) return;
+    e.preventDefault();
+    const [x, y] = norm(e);
+    if (tool === 'text') { openInput(x, y); return; }
+    cv.setPointerCapture(e.pointerId);
+    drawing = { k: 's', seg, color: penColor, pts: [x, y] };
+  });
+  cv.addEventListener('pointermove', (e) => {
+    if (!drawing) return;
+    const [x, y] = norm(e), p = drawing.pts, r = cv.getBoundingClientRect();
+    if (Math.hypot((x - p[p.length - 2]) * r.width, (y - p[p.length - 1]) * r.height) < 3 || p.length >= 800) return;
+    p.push(x, y); redraw();
+  });
+  cv.addEventListener('pointerup', endStroke);
+  cv.addEventListener('pointercancel', endStroke);
+  cv.addEventListener('click', (e) => e.stopPropagation()); // 全螢幕「點畫面播放／暫停」不被標註動作觸發
+  // 文字輸入：所有按鍵都不往上送，空白鍵、方向鍵、F 不會觸發播放器快捷鍵
+  inp.addEventListener('keydown', (e) => {
+    e.stopPropagation();
+    if (e.key === 'Enter' && !e.isComposing) {
+      e.preventDefault();
+      const text = inp.value.trim();
+      if (text && labelAt) { items(labelAt.seg).push({ k: 'l', x: labelAt.x, y: labelAt.y, text, color: penColor }); if (labelAt.seg === seg) renderLabels(); }
+      closeInput();
+    } else if (e.key === 'Escape') closeInput();
+  });
+  inp.addEventListener('keyup', (e) => e.stopPropagation());
+  inp.addEventListener('blur', (e) => { if (e.relatedTarget && row.contains(e.relatedTarget)) return; closeInput(); }); // 點色票／按鈕時保留輸入，點別處就取消
+  penBtn.onclick = () => setTool(tool === 'pen' ? null : 'pen');
+  textBtn.onclick = () => setTool(tool === 'text' ? null : 'text');
+  undoBtn.onclick = () => { if (items(seg).pop()) { redraw(); renderLabels(); } };
+  clearBtn.onclick = () => { if (items(seg).length && confirm('清除本段所有筆跡與文字標註？')) { items(seg).length = 0; redraw(); renderLabels(); } };
+  function applyUi() {
+    row.hidden = !open;
+    toggle.setAttribute('aria-expanded', String(open));
+    toggle.textContent = open ? '標註工具 ▾' : '標註工具 ▸';
+    if (!open) setTool(null);
+  }
+  toggle.onclick = () => { open = !open; uiSet(open); applyUi(); };
+  // 全螢幕下不放工具列；進入全螢幕時關閉畫筆，筆跡仍顯示（標註層在全螢幕元素內）
+  document.addEventListener('fullscreenchange', () => { if (document.fullscreenElement) setTool(null); });
+  // 換段時顯示該段的標註：包住 seek，不改變 seek 的畫面與回傳值
+  const baseSeek = window.seek;
+  window.seek = async function (t) {
+    const r = await baseSeek.call(this, t);
+    const i = segOf(Number(t) || 0);
+    if (i !== seg) { seg = i; closeInput(); redraw(); renderLabels(); }
+    return r;
+  };
+  new ResizeObserver(fit).observe(board || stageEl);
+  applyUi(); fit();
+})();
+let cur = 0, playing = false, last = 0;
+const chap = document.getElementById('chapters');
+const btns = SEGS.map((s, i) => {
+  const li = document.createElement('li'), b = document.createElement('button');
+  b.type = 'button'; b.textContent = `${i + 1}・${s.name}`; b.onclick = () => { playerPause(); playerShow(s.a); };
+  li.append(b); chap.append(li); return b;
+});
+function playerShow(t) {
+  cur = clamp(t, 0, window.DURATION); scrub.value = cur;
+  timeEl.textContent = `${cur.toFixed(1)} / ${window.DURATION.toFixed(1)}`;
+  window.seek(cur);
+  const i = segIndex(cur); btns.forEach((b, j) => b.setAttribute('aria-current', j === i ? 'true' : 'false'));
+}
+function playerTick(now) { if (!playing) return; cur += (now - last) / 1000; last = now; if (cur >= window.DURATION) { cur = window.DURATION; playerPause(); } playerShow(cur); if (playing) requestAnimationFrame(playerTick); }
+function playerPlay() { if (cur >= window.DURATION - 0.05) cur = 0; playing = true; playBtn.textContent = '暫停'; last = performance.now(); requestAnimationFrame(playerTick); }
+function playerPause() { playing = false; playBtn.textContent = '播放'; }
+playBtn.onclick = () => (playing ? playerPause() : playerPlay());
+scrub.oninput = () => { playerPause(); playerShow(Number(scrub.value)); };
+document.getElementById('prev').onclick = () => { playerPause(); playerShow(SEGS[segIndex(cur - 0.6)].a); };
+document.getElementById('next').onclick = () => { playerPause(); const i = segIndex(cur) + 1; playerShow(i < SEGS.length ? SEGS[i].a : window.DURATION); };
+document.getElementById('fs').onclick = () => { const th = document.getElementById('theater'); document.fullscreenElement ? document.exitFullscreen() : th.requestFullscreen?.(); };
+addEventListener('keydown', (e) => {
+  if (document.documentElement.classList.contains('embed')) return;
+  if (e.target.closest('input,button')) return;
+  if (e.key === ' ') { e.preventDefault(); playing ? playerPause() : playerPlay(); }
+  else if (e.key === 'ArrowRight') document.getElementById('next').click();
+  else if (e.key === 'ArrowLeft') document.getElementById('prev').click();
+  else if (e.key === 'f' || e.key === 'F') document.getElementById('fs').click();
+});
+window.ready.then(() => playerShow(cur));
+// 研習平台嵌入契約（postMessage 握手，鍵名 ptt 為相容用）：被嵌入時才啟用
+addEventListener('message', (e) => {
+  if (e.source !== window.parent || window.parent === window) return;
+  const m = e.data;
+  if (!m || m.ptt !== 1 || m.type !== 'seek' || typeof m.t !== 'number' || !Number.isFinite(m.t)) return;
+  window.seek(m.t);
+});
+if (window.parent !== window) window.ready.then(() => parent.postMessage({ ptt: 1, type: 'ready', duration: window.DURATION }, '*'));
+</script>
+</html>
