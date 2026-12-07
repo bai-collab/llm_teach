@@ -27,6 +27,7 @@ h1 em{font-style:normal;color:var(--yellow)}
 .game{margin-top:18px;display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:14px;text-decoration:none;color:var(--chalk);border:2px solid var(--yellow);border-radius:12px;padding:14px 18px;background:rgba(242,193,78,.08)}
 .game:hover{background:rgba(242,193,78,.16)}
 .game:focus-visible{outline:2px solid var(--yellow);outline-offset:3px}
+.game.ref{margin-top:12px;border-color:var(--blue);background:rgba(127,182,217,.08)}.game.ref:hover{background:rgba(127,182,217,.16)}.game.ref .gk{background:var(--blue)}.game.ref .go{color:var(--blue)}
 .gk{font-size:.8rem;background:var(--yellow);color:var(--board-deep);border-radius:6px;padding:2px 8px;font-weight:700;white-space:nowrap}
 .gt{font-family:var(--font-chalk);font-size:1.35rem;min-width:0}
 .gt small{display:block;font-family:var(--font-body);font-size:.88rem;color:var(--chalk-dim);line-height:1.5}
@@ -71,6 +72,7 @@ footer a{color:var(--chalk)}
     <h1>跟 AI 一起工作：<em>給老師的五單元課程</em></h1>
     <p class="lead">從「老師當導演」開始，到為什麼要換一家 AI 審查、本工作區的規則怎麼運作，動手改造工具，最後回到教育現場談 AI 素養。各單元依內容搭配動畫、講義與討論；動畫都可以逐段停下來解說。</p>
     <a class="game" href="world/"><span class="gk">遊戲版</span><span class="gt">AI 協作群島<small>操控 3D 老師走過四座島：和 AI 小幫手聊天、翻過山脊跳出局部解、踩亮流程石板、在 Hook 閘門擋下危險動作；西邊還有 Skill 圖書館，選目的就幫你排好要用的 skill。</small></span><span class="go">開始探索 ›</span></a>
+    <a class="game ref" href="https://github.com/bai-collab/llm_teach/blob/main/references/svg-scene-atlas/README.md"><span class="gk">風格參考</span><span class="gt">SVG 動畫圖鑑：6 種畫風<small>剪紙層疊、扁平插畫、水彩感、線稿、極簡幾何、3D 說明圖；每種附風格指令、完整提示詞、白天夜晚縮圖與可播放的代表場景。</small></span><span class="go">看風格 ›</span></a>
   </header>
 
   <main class="board" aria-label="課程地圖">

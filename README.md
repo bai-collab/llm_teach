@@ -4,6 +4,7 @@
 **網站版（含動畫）：<https://bai-collab.github.io/llm_teach/>**
 **遊戲版：<https://bai-collab.github.io/llm_teach/world/>**（操控 3D 老師走過四座島，每座島對應單元一到四；第一島西邊還有 Skill 圖書館）
 **Skill 藏書：[skills/](skills/README.md)**（24 本教學相關 skill 原檔，依用途與目的整理）
+**風格參考：[SVG 動畫圖鑑 6 種畫風](references/svg-scene-atlas/README.md)**（剪紙層疊、扁平插畫、水彩感、線稿、極簡幾何、3D 說明圖；附風格指令、完整提示詞與縮圖）
 
 ## 🧭 課程地圖
 
