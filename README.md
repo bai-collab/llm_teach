@@ -170,7 +170,8 @@ llm_teach/
 └─ references/                       # 原始資料快照（離線可用）
    ├─ ai_agent_architecture/         # AI Agent 完整架構 V4.1 互動 HTML
    ├─ eduHarness_Nooa/               # harness-map.html、architecture.html、流程圖 png
-   └─ claude_code_mod/               # prompt-optimizer plugin 原始碼＋marketplace.json
+   ├─ claude_code_mod/               # prompt-optimizer plugin 原始碼＋marketplace.json
+   └─ svg-scene-atlas/               # SVG 動畫圖鑑 6 種風格參考（風格指令、完整提示詞、7 個代表場景）
 ```
 
 ## 🔗 原始來源
@@ -182,6 +183,7 @@ llm_teach/
 | eduHarness_Nooa 流程圖 | [repo docs/](https://github.com/bai-collab/eduHarness_Nooa/tree/main/docs) | [references/eduHarness_Nooa/eduHarness_Nooa-flow.png](references/eduHarness_Nooa/eduHarness_Nooa-flow.png) |
 | AI Agent 完整架構 V4.1 | （使用者提供） | [references/ai_agent_architecture/ai_agent_architecture_v4_1.html](references/ai_agent_architecture/ai_agent_architecture_v4_1.html) |
 | claude_code_mod | [bai-collab/claude_code_mod](https://github.com/bai-collab/claude_code_mod) | [references/claude_code_mod/](references/claude_code_mod/) |
+| SVG 動畫圖鑑（6 種風格） | [svg-scene-atlas.pages.dev](https://svg-scene-atlas.pages.dev/) | [references/svg-scene-atlas/README.md](references/svg-scene-atlas/README.md) |
 
 快照版本：eduHarness_Nooa `dfd42ae`、claude_code_mod `e1ee8a0`（2026-10-11 擷取）。原 repo 更新後，以線上版本為準。
 
