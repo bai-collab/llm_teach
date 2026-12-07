@@ -1,0 +1,1057 @@
+<!doctype html>
+<html lang="zh-Hant">
+<script>if(/[?&]embed=1\b/.test(location.search))document.documentElement.classList.add('embed')</script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>我怎麼用 AI 處理學校行政</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=LXGW+WenKai+TC:wght@400;700&family=Noto+Sans+TC:wght@400;700&display=swap">
+<style>
+/* 剪紙風教學動畫｜播放器外殼沿用 llm_teach（舞台、字幕、控制列、章節、embed 契約），視覺改為亮色紙張＋厚紙板相框。 */
+:root{
+  --page:#eadfbd; --page-deep:#dccfa6; --frame:#c9ad7f; --frame-deep:#9c7d50;
+  --ink:#3b2a1e; --ink-dim:#6d5845; --brick:#c96b4a; --teal:#2f5d62; --cream:#fffaf0; --sky:#f4ebbe;
+  --font-title:"LXGW WenKai TC","Kaiti TC","DFKai-SB","BiauKai",serif;
+  --font-body:"Noto Sans TC","Microsoft JhengHei","PingFang TC",sans-serif;
+  color-scheme:light;
+}
+html,body{background:var(--page);color:var(--ink)}
+body{margin:0;font-family:var(--font-body)}
+.wrap{max-width:1600px;margin:0 auto;padding-inline:16px;padding-bottom:28px;display:flex;flex-direction:column;gap:14px}
+.player{box-sizing:border-box;height:100vh;height:100dvh;padding-block:12px;display:flex;flex-direction:column;gap:10px;min-height:0}
+.player>header,.player>.controls{flex:none}
+.theater{flex:1 1 0;min-height:0;display:flex;flex-direction:column;gap:10px;align-items:center}
+.theater .caption{align-self:stretch;flex:none}
+.stage-area{flex:1 1 0;min-height:0;align-self:stretch;display:flex;align-items:center;justify-content:center;container-type:size}
+header{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:2px 16px}
+h1{font-family:var(--font-title);font-weight:700;font-size:clamp(1.3rem,2.6vw,1.9rem);margin:0}
+.sub{color:var(--ink-dim);font-size:.95rem;margin:0}
+/* 厚紙板相框：米褐色邊框＋內陰影（::after 疊在舞台上方，不攔截滑鼠） */
+.board{--bw:16px;position:relative;box-sizing:border-box;border:var(--bw) solid var(--frame);border-radius:8px;background:var(--sky);
+  box-shadow:0 0 0 2px var(--frame-deep),0 8px 22px rgba(42,18,8,.28);flex:none;max-width:100%;
+  width:100%;width:min(100cqw, calc((100cqh - 2 * var(--bw)) * 16 / 9 + 2 * var(--bw)))}
+.board::after{content:"";position:absolute;inset:0;pointer-events:none;box-shadow:inset 0 0 0 2px rgba(156,125,80,.55),inset 0 3px 16px rgba(42,18,8,.38)}
+.board svg{display:block;width:100%;height:auto;aspect-ratio:16/9}
+.board svg.grain{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.theater:fullscreen{background:var(--page);gap:1.5vh;padding:2vh 2vw;box-sizing:border-box}
+.theater:fullscreen .caption{text-align:center;font-size:min(2.4vw,3.2vh);line-height:1.4;min-height:2.8em;max-width:100%}
+@media (max-width:640px){.board{--bw:9px}}
+html.embed body{padding:0;overflow:hidden}
+html.embed header,html.embed .controls,html.embed .chapters,html.embed .sources,html.embed .note{display:none}
+html.embed .wrap{max-width:none;gap:0;padding:0}
+html.embed .player,html.embed .stage-area{display:contents}
+html.embed .stage-area{container-type:normal}
+html.embed .theater{flex:none;gap:1vh}
+html.embed .board{width:min(100%, calc(89vh * 16 / 9));border-width:1.4vh}
+html.embed .caption{font-size:2.6vh;line-height:1.4;min-height:3.8vh;text-align:center;padding:0 1vh;margin:0}
+.caption{font-family:var(--font-title);font-size:clamp(1.05rem,2.2vw,1.45rem);line-height:1.5;min-height:3em;margin:0}
+.caption b{color:var(--brick);font-weight:700}
+.controls{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px}
+#fs{margin-left:auto}
+button{font:inherit;font-size:.95rem;color:var(--ink);background:var(--cream);border:1.5px solid var(--frame-deep);border-radius:999px;padding:.4em 1em;cursor:pointer}
+button:hover{border-color:var(--brick);color:var(--brick)}
+button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid var(--brick);outline-offset:2px}
+#play{min-width:5.5em;border-color:var(--brick);color:var(--brick);font-weight:700}
+#toggleSeek[aria-expanded="true"]{border-color:var(--brick);color:var(--brick)}
+.seekrow{display:flex;flex:1 0 100%;align-items:center;gap:12px}
+.seekrow[hidden]{display:none}
+#seekWrap{position:relative;flex:1 1 200px;min-width:120px;height:20px}
+#scrub{position:relative;z-index:1;-webkit-appearance:none;appearance:none;display:block;width:100%;height:20px;padding:0;margin:0;border:0;border-radius:0;background:transparent;cursor:pointer}
+#scrub::-webkit-slider-runnable-track{height:6px;background:transparent}
+#scrub::-moz-range-track{height:6px;border:0;background:transparent}
+#scrub::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;width:16px;height:16px;margin-top:-5px;border:2px solid var(--cream);border-radius:50%;background:var(--brick)}
+#scrub::-moz-range-thumb{box-sizing:border-box;width:16px;height:16px;border:2px solid var(--cream);border-radius:50%;background:var(--brick)}
+#seekMarks{position:absolute;left:8px;right:8px;top:7px;height:6px;border-radius:3px;overflow:hidden;background:var(--brick);pointer-events:none}
+#seekMarks i{position:absolute;top:0;bottom:0;width:2px;background:var(--cream)}
+#time{flex:none;width:8.5em;text-align:right;font-variant-numeric:tabular-nums;color:var(--ink-dim);font-size:.85rem}
+/* 標註工具（手寫筆跡＋文字，沿用 llm_teach 範本）：「標註工具 ▸／▾」收合工具列，預設收起；以段落為單位、只存在記憶體；?embed=1 不啟用。配色改為亮色紙張。 */
+.annoLayer{position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:2;--u:1px}
+.annoLayer canvas{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;background:none;border-radius:0;aspect-ratio:auto;box-shadow:none}
+.annoLayer canvas.on{pointer-events:auto;touch-action:none;cursor:crosshair}
+.annoLayer canvas.on.text-mode{cursor:text}
+.annoLabels{position:absolute;inset:0;pointer-events:none}
+.annoLabel{position:absolute;transform:translateY(-50%);font-family:var(--font-title,serif);font-size:calc(34 * var(--u));font-weight:700;line-height:1.25;padding:calc(4 * var(--u)) calc(14 * var(--u));background:rgba(255,250,240,.93);border:calc(2 * var(--u)) solid;border-radius:calc(10 * var(--u));box-shadow:0 calc(3 * var(--u)) calc(8 * var(--u)) rgba(42,18,8,.25);white-space:pre-wrap;max-width:56%;word-break:break-word}
+.annoInput{position:absolute;transform:translateY(-50%);box-sizing:border-box;width:max(180px,32%);max-width:92%;font-family:var(--font-title,serif);font-size:max(16px,calc(30 * var(--u)));font-weight:700;pointer-events:auto;background:rgba(255,250,240,.97);border:2px dashed var(--brick);color:var(--ink)}
+.annoInput[hidden]{display:none}
+#toggleInk[aria-expanded="true"]{border-color:var(--brick);color:var(--brick)}
+.annoRow{display:flex;flex:1 0 100%;flex-wrap:wrap;align-items:center;gap:8px 10px}
+.annoRow[hidden]{display:none}
+.annoSwatches{display:inline-flex;align-items:center;gap:8px}
+.annoSwatch{width:26px;height:26px;border-radius:50%;padding:0;border:2px solid transparent}
+.annoSwatch[aria-pressed="true"]{border-color:var(--cream);outline:2px solid var(--ink)}
+.annoRow button[aria-pressed="true"]:not(.annoSwatch){border-color:var(--brick);color:var(--cream);background:var(--brick)}
+.chapters{display:flex;flex-wrap:wrap;gap:6px;padding:0;margin:0;list-style:none}
+.chapters button{font-size:.85rem;padding:.25em .8em;border-color:rgba(156,125,80,.45);color:var(--ink-dim)}
+.chapters button[aria-current="true"]{border-color:var(--brick);color:var(--brick);font-weight:700}
+.sources{background:var(--cream);border-radius:6px;padding:12px 16px;box-shadow:0 3px 8px rgba(42,18,8,.15)}
+.sources h2{font-family:var(--font-title);font-size:1.15rem;margin:0 0 6px;color:var(--teal)}
+.sources p{margin:.3em 0;font-size:.9rem;line-height:1.6;color:var(--ink)}
+.sources a{color:var(--teal);text-underline-offset:3px}
+.note{color:var(--ink-dim);font-size:.85rem;margin:0}
+.tt{font-family:var(--font-title)}
+.tb{font-family:var(--font-body)}
+</style>
+
+<div class="wrap">
+  <section class="player" aria-label="動畫播放器">
+    <header>
+      <h1 id="title"></h1>
+      <p class="sub" id="subtitle"></p>
+    </header>
+    <div class="theater" id="theater">
+      <div class="stage-area"><div class="board"><svg id="stage" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid meet" role="img"></svg><svg class="grain" viewBox="0 0 1600 900" preserveAspectRatio="none" aria-hidden="true"><defs><filter id="paperF" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="2" seed="11" result="n"/><feColorMatrix in="n" type="matrix" values="0 0 0 0 1  0 0 0 0 .96  0 0 0 0 .88  0 0 0 -1.6 1.05"/></filter></defs><path d="M0 0H1600V900H0Z" filter="url(#paperF)" opacity=".13"/></svg></div></div>
+      <p class="caption" id="caption" aria-live="polite"></p>
+    </div>
+    <div class="controls">
+      <button id="prev" type="button">上一段</button>
+      <button id="play" type="button">播放</button>
+      <button id="next" type="button">下一段</button>
+      <button id="toggleSeek" type="button" aria-expanded="false" aria-controls="seekrow">進度條 ▸</button>
+      <button id="fs" type="button">全螢幕</button>
+      <div class="seekrow" id="seekrow" hidden>
+        <div id="seekWrap">
+          <input id="scrub" type="range" min="0" max="1" step="0.05" value="0" aria-label="時間軸">
+          <div id="seekMarks" aria-hidden="true"></div>
+        </div>
+        <span id="time"></span>
+      </div>
+    </div>
+  </section>
+  <ul class="chapters" id="chapters"></ul>
+  <section class="sources" aria-labelledby="src-h">
+    <h2 id="src-h">資料來源</h2>
+    <p>內容整理自 2026-12-03～12-07 的 72 個 AI 對話紀錄（含排程自動執行與親自下指令），已去識別：不放學校名稱、人名、文號與金額。畫面中的紙鶴、記憶板、剪刀是比喻。</p>
+    <p>剪紙畫法（紙層投影、紙纖維紋理、分層視差）參考 svg-scene-atlas（圖像 CC BY 4.0、程式 MIT）：<a href="https://svg-scene-atlas.pages.dev/" target="_blank" rel="noopener">https://svg-scene-atlas.pages.dev/</a>。播放器與時間軸架構參考 bai-collab/llm_teach。</p>
+  </section>
+  <p class="note" id="note"></p>
+</div>
+
+<script>
+'use strict';
+// ===================== 設定區 =====================
+const META = {
+  title: '我怎麼用 AI 處理學校行政',
+  subtitle: '五天、72 個對話整理出的四種作法・12 段・約 2 分 49 秒',
+  ariaLabel: '剪紙風教學動畫：一位行政老師五天裡跟 AI 有 72 個對話，整理出四種作法——排程當小助手並用 LINE 推播與下指令、先找歷史公文當範本、建置初期先討論習慣再存進記憶、工具分工（連接器與兩種瀏覽器、讀回核對、不碰帳密）；結論是人先登入、人教習慣、人按送出，AI 動手、人做決定。',
+  note: '鍵盤：空白鍵播放／暫停，左右方向鍵切換段落，F 鍵全螢幕。畫面只由時間決定，可停在任一段解說。',
+};
+const PAL = { sky: '#f4ebbe', far: '#9bb5a4', far2: '#c3d2bf', mid: '#7f9e72', mid2: '#6c8a60', kraft: '#c7bd78', brick: '#c96b4a', teal: '#2f5d62', cream: '#fffaf0', ink: '#3b2a1e', skin: '#e9c49c', cork: '#b98f5c', corkFrame: '#8a6a44', note1: '#f6e7a6', note2: '#f3d6c4', blank: '#efe6c4' };
+
+// ===================== 工具 =====================
+const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
+const P = (u, a, b) => clamp((u - a) / (b - a), 0, 1);
+const ease = (x) => x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+const lerp = (a, b, k) => a + (b - a) * k;
+const k = (u, a, d = 0.5) => ease(P(u, a, a + d));            // 物件依序出現：a 秒開始、d 秒完成
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+function rng(seed) { let s = seed >>> 0; return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296); } // 固定種子亂數
+const f1 = (n) => (Math.round(n * 10) / 10).toString();
+let GT = 0; // 目前全域時間（只由 seek(t) 設定，用於視差與擺動）
+
+function txt(x, y, s, o = {}) {
+  const a = o.a || 'start', size = o.s || 32, fill = o.f || PAL.ink, op = o.o ?? 1, w = o.w ? 700 : 400, cls = o.c || 'tt';
+  if (op <= 0.001) return '';
+  return `<text x="${f1(x)}" y="${f1(y)}" class="${cls}" font-size="${size}" font-weight="${w}" text-anchor="${a}" fill="${fill}" opacity="${f1(op * 1000) / 1000}">${esc(s)}</text>`;
+}
+// 不規則邊緣的紙片（固定種子抖動）
+function jag(x, y, w, h, seed, amp = 2) {
+  const r = rng(seed), pts = [], step = 30;
+  const edge = (x0, y0, x1, y1, nx, ny) => {
+    const n = Math.max(1, Math.round(Math.hypot(x1 - x0, y1 - y0) / step));
+    for (let i = 0; i < n; i++) { const t = i / n, j = (r() - 0.5) * 2 * amp; pts.push([x0 + (x1 - x0) * t + nx * j, y0 + (y1 - y0) * t + ny * j]); }
+  };
+  edge(x, y, x + w, y, 0, 1); edge(x + w, y, x + w, y + h, 1, 0); edge(x + w, y + h, x, y + h, 0, 1); edge(x, y + h, x, y, 1, 0);
+  return 'M' + pts.map((p) => f1(p[0]) + ' ' + f1(p[1])).join('L') + 'Z';
+}
+function paper(x, y, w, h, fill, seed = 1, f = 'sh', amp = 2) { return `<path d="${jag(x, y, w, h, seed, amp)}" fill="${fill}"${f ? ` filter="url(#${f})"` : ''}/>`; }
+function poly(pts, fill, f = '') { return `<polygon points="${pts.map((p) => f1(p[0]) + ',' + f1(p[1])).join(' ')}" fill="${fill}"${f ? ` filter="url(#${f})"` : ''}/>`; }
+function tape(cx, y, rot = -4) { return `<path d="${jag(cx - 42, y - 14, 84, 28, 900 + Math.round(cx), 1.5)}" fill="#efe1a8" opacity=".85" transform="rotate(${rot} ${cx} ${y})"/>`; }
+function pin(cx, cy, col = PAL.brick) { return `<circle cx="${cx}" cy="${cy}" r="11" fill="${col}" filter="url(#shA)"/><circle cx="${cx - 3.5}" cy="${cy - 3.5}" r="3.5" fill="${PAL.cream}" opacity=".75"/>`; }
+// 紙卡：o = {fill, seed, rot, op, tape, pin, f, dy}
+function card(x, y, w, h, o = {}, inner = '') {
+  const op = o.op ?? 1; if (op <= 0.001) return '';
+  const cx = x + w / 2, cy = y + h / 2, dy = o.dy || 0;
+  return `<g opacity="${f1(op * 1000) / 1000}" transform="translate(0 ${f1(dy)}) rotate(${f1(o.rot || 0)} ${f1(cx)} ${f1(cy)})">` +
+    paper(x, y, w, h, o.fill || PAL.cream, o.seed || 1, o.f ?? 'sh') + inner +
+    (o.tape ? tape(cx, y) : '') + (o.pin ? pin(cx, y + 16) : '') + '</g>';
+}
+// 「比喻」小標
+function tagBY(x, y, op = 1) {
+  if (op <= 0.001) return '';
+  return `<g opacity="${f1(op * 1000) / 1000}">${paper(x, y, 84, 40, PAL.brick, 77, 'shA', 1.5)}${txt(x + 42, y + 29, '比喻', { s: 24, f: PAL.cream, w: 1, a: 'middle', c: 'tb' })}</g>`;
+}
+// 左上小標＋大標（大標底下墊一條奶白紙條）
+function head(u, kicker, title) {
+  const o = ease(P(u, 0, 0.5));
+  let w = 48; for (const ch of title) w += ch.charCodeAt(0) > 255 ? 54 : 30;
+  return `<g opacity="${f1(o * 1000) / 1000}">${paper(62, 104, w, 66, PAL.cream, 31, 'sh', 2.5)}` +
+    txt(80, 86, kicker, { c: 'tb', s: 28, f: PAL.teal, w: 1 }) + txt(84, 156, title, { s: 54, w: 1 }) + '</g>';
+}
+// 二次貝茲上的點
+const qpt = (p0, c, p2, t) => [(1 - t) * (1 - t) * p0[0] + 2 * (1 - t) * t * c[0] + t * t * p2[0], (1 - t) * (1 - t) * p0[1] + 2 * (1 - t) * t * c[1] + t * t * p2[1]];
+
+// ===================== 剪紙場景層 =====================
+const DEFS = `<defs>
+<linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f1e3ad"/><stop offset=".55" stop-color="#f4ebbe"/><stop offset="1" stop-color="#f8f1d6"/></linearGradient>
+<filter id="sh" x="-5%" y="-10%" width="110%" height="130%"><feDropShadow dx="0" dy="4" stdDeviation="4" flood-color="#2a1208" flood-opacity=".34"/></filter>
+<filter id="shA" x="-30%" y="-30%" width="160%" height="170%"><feDropShadow dx="1.2" dy="2.5" stdDeviation="1.8" flood-color="#2a1208" flood-opacity=".38"/></filter>
+<filter id="shFar" x="-5%" y="-10%" width="110%" height="130%"><feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#2a1208" flood-opacity=".14"/></filter>
+<filter id="shMid" x="-5%" y="-10%" width="110%" height="130%"><feDropShadow dx="0" dy="3" stdDeviation="3.5" flood-color="#2a1208" flood-opacity=".24"/></filter>
+<filter id="shNear" x="-10%" y="-10%" width="120%" height="130%"><feDropShadow dx="1" dy="6" stdDeviation="5" flood-color="#2a1208" flood-opacity=".42"/></filter>
+</defs>`;
+// 山脊線（平滑曲線，固定種子）
+function ridge(baseY, amp, seed, fill, f, step = 110) {
+  const r = rng(seed), pts = [];
+  for (let x = -80; x <= 1700; x += step) pts.push([x, baseY - amp * (0.35 + 0.65 * r())]);
+  let d = `M-80 920L${pts[0][0]} ${f1(pts[0][1])}`;
+  for (let i = 0; i < pts.length - 1; i++) { const m = [(pts[i][0] + pts[i + 1][0]) / 2, (pts[i][1] + pts[i + 1][1]) / 2]; d += `Q${pts[i][0]} ${f1(pts[i][1])} ${f1(m[0])} ${f1(m[1])}`; }
+  d += `L1700 ${f1(pts.at(-1)[1])}L1700 920Z`;
+  return `<path d="${d}" fill="${fill}" filter="url(#${f})"/>`;
+}
+function cloud(x, y, s, seed) {
+  const r = rng(seed); let g = '';
+  const parts = [[0, 0, 70], [60, -22, 56], [118, 0, 62], [56, 18, 66]];
+  for (const [dx, dy, rr] of parts) g += `<ellipse cx="${f1(x + dx * s)}" cy="${f1(y + dy * s)}" rx="${f1(rr * s * (0.95 + 0.1 * r()))}" ry="${f1(rr * s * 0.55)}" fill="${PAL.cream}"/>`;
+  return `<g opacity=".85" filter="url(#shFar)">${g}</g>`;
+}
+const LAYER = {
+  far1: ridge(560, 120, 7, PAL.far2, 'shFar', 140),
+  far2: ridge(650, 120, 19, PAL.far, 'shFar', 120),
+  mid: ridge(800, 70, 33, PAL.mid, 'shMid', 100),
+  mid2: ridge(860, 40, 41, PAL.mid2, 'shMid', 90),
+};
+// 前景草葉（左右角落入鏡）
+function blades(x0, x1, seed, n) {
+  const r = rng(seed); let g = '';
+  const cols = [PAL.mid2, PAL.teal, '#5c7c52', PAL.mid];
+  for (let i = 0; i < n; i++) {
+    const x = lerp(x0, x1, r()), h = 70 + 110 * r(), lean = (r() - 0.5) * 80, w = 14 + 12 * r();
+    g += `<path d="M${f1(x - w / 2)} 912Q${f1(x + lean * 0.3)} ${f1(912 - h * 0.6)} ${f1(x + lean)} ${f1(912 - h)}Q${f1(x + lean * 0.4 + 4)} ${f1(912 - h * 0.5)} ${f1(x + w / 2)} 912Z" fill="${cols[i % 4]}"/>`;
+  }
+  return g;
+}
+LAYER.grassL = blades(-30, 170, 51, 16);
+LAYER.grassR = blades(1430, 1630, 63, 16);
+
+const sway = (A, w, ph) => A * Math.sin(GT * w + ph);
+function backLayers() {
+  let g = `<path d="M0 0H1600V900H0Z" fill="url(#sky)"/>`;
+  g += `<g transform="translate(${f1(sway(3, 0.15, 0))} 0)"><circle cx="1330" cy="170" r="68" fill="#f3d384" filter="url(#shFar)" opacity=".9"/></g>`;
+  g += `<g transform="translate(${f1(sway(10, 0.12, 1))} 0)">${cloud(900, 150, 0.9, 3)}${cloud(220, 230, 0.7, 5)}${cloud(1420, 300, 0.6, 9)}</g>`;
+  g += `<g transform="translate(${f1(sway(3, 0.2, 0.5))} ${f1(sway(1.5, 0.17, 2))})">${LAYER.far1}</g>`;
+  g += `<g transform="translate(${f1(sway(5, 0.22, 1.7))} ${f1(sway(2, 0.19, 0.3))})">${LAYER.far2}</g>`;
+  return g;
+}
+function midLayers() {
+  return `<g transform="translate(${f1(sway(7, 0.26, 2.4))} ${f1(sway(2.5, 0.21, 1.1))})">${LAYER.mid}</g>` +
+    `<g transform="translate(${f1(sway(9, 0.3, 0.9))} ${f1(sway(3, 0.25, 2.2))})">${LAYER.mid2}</g>`;
+}
+function frontLayers() {
+  return `<g filter="url(#shNear)"><g transform="translate(${f1(sway(11, 0.5, 0))} ${f1(sway(3, 0.4, 1))})">${LAYER.grassL}</g>` +
+    `<g transform="translate(${f1(sway(11, 0.47, 2))} ${f1(sway(3, 0.43, 0.4))})">${LAYER.grassR}</g></g>`;
+}
+
+// ===================== 角色與物件 =====================
+// 紙鶴（AI 小幫手，比喻）：dir=-1 面向左；flap 0–1
+function crane(x, y, s = 1, flap = 0.5, dir = 1, op = 1) {
+  if (op <= 0.001) return '';
+  const wy = -70 * (0.25 + 0.75 * flap);
+  const g = poly([[-12, -4], [20, -4], [2, wy]], '#e3d4ae') +   // 遠側翅膀
+    poly([[-42, 2], [0, -14], [42, 2], [0, 18]], PAL.cream) +     // 身體
+    poly([[30, -2], [42, 2], [66, -48]], PAL.cream) +              // 脖子
+    poly([[66, -48], [78, -50], [64, -40]], PAL.brick) +           // 頭
+    poly([[-30, -2], [-42, 2], [-70, -38]], '#efe3c2') +           // 尾
+    poly([[-8, 0], [24, 0], [6, wy * 0.85 + 6]], PAL.cream) +      // 近側翅膀
+    poly([[-8, 0], [6, 0], [6, wy * 0.85 + 6]], '#eadcb8');
+  return `<g opacity="${f1(op * 1000) / 1000}" filter="url(#shA)" transform="translate(${f1(x)} ${f1(y)}) scale(${f1(s * dir * 100) / 100} ${f1(s * 100) / 100})">${g}</g>`;
+}
+// 老師（圓頭剪紙人偶，胸前名牌）：(x,y) 為腳底中心；nod 頭部傾斜角度；arm 0 放下、1 舉起；stamp 手上拿印章
+function teacher(x, y, s = 1, o = {}) {
+  const op = o.op ?? 1; if (op <= 0.001) return '';
+  const nod = o.nod || 0, arm = o.arm || 0;
+  const armAng = lerp(12, -158, arm);
+  let g = '';
+  g += `<path d="M-30 0h24v-14h-24zM6 0h24v-14H6z" fill="${PAL.ink}"/>`;
+  g += `<path d="M-58 -10Q-60 -120 -42 -150Q0 -168 42 -150Q60 -120 58 -10Z" fill="${PAL.teal}" filter="url(#shA)"/>`;
+  g += `<g transform="rotate(-10 -42 -142)"><path d="M-50 -142h18v92h-18z" fill="#28504f"/><circle cx="-41" cy="-46" r="11" fill="${PAL.skin}"/></g>`;
+  // 名牌
+  g += paper(-38, -128, 76, 40, PAL.cream, 61, 'shA', 1) + txt(0, -99, '老師', { s: 26, w: 1, a: 'middle', c: 'tb' });
+  // 舉手臂（可拿印章）
+  let hand = `<path d="M32 -142h18v92H32z" fill="#28504f"/><circle cx="41" cy="-46" r="11" fill="${PAL.skin}"/>`;
+  if (o.stamp) hand += `<path d="M33 -40h16v22H33z" fill="${PAL.brick}"/><path d="M22 -20h38v14H22z" fill="${PAL.ink}"/>`;
+  g += `<g transform="rotate(${f1(armAng)} 42 -142)">${hand}</g>`;
+  // 頭
+  g += `<g transform="rotate(${f1(nod)} 0 -162)"><circle cx="0" cy="-204" r="44" fill="${PAL.skin}" filter="url(#shA)"/>` +
+    `<path d="M-46 -206Q-44 -254 0 -254Q44 -254 46 -206Q30 -232 0 -230Q-26 -230 -46 -206Z" fill="${PAL.ink}"/>` +
+    `<circle cx="-15" cy="-202" r="4.5" fill="${PAL.ink}"/><circle cx="15" cy="-202" r="4.5" fill="${PAL.ink}"/>` +
+    `<path d="M-12 -184Q0 -174 12 -184Q0 -179 -12 -184Z" fill="${PAL.brick}"/>` +
+    `<circle cx="-27" cy="-188" r="6" fill="#e6a68a" opacity=".6"/><circle cx="27" cy="-188" r="6" fill="#e6a68a" opacity=".6"/></g>`;
+  return `<g opacity="${f1(op * 1000) / 1000}" transform="translate(${f1(x)} ${f1(y)}) scale(${s})">${g}</g>`;
+}
+// 對話泡泡（奶白紙片＋尾巴指向 tx,ty）
+function bubble(x, y, w, h, tx, ty, op, lines, size = 30, seed = 5) {
+  if (op <= 0.001) return '';
+  const bx = clamp(tx, x + 40, x + w - 40);
+  let g = poly([[bx - 22, y + h - 4], [bx + 22, y + h - 4], [tx, ty]], PAL.cream, 'shA') + paper(x, y, w, h, PAL.cream, seed, 'sh', 2.5);
+  const lh = size * 1.3, y0 = y + h / 2 - (lines.length - 1) * lh / 2 + size * 0.36;
+  lines.forEach((s, i) => { g += txt(x + w / 2, y0 + i * lh, s, { s: size, w: 1, a: 'middle' }); });
+  return `<g opacity="${f1(op * 1000) / 1000}">${g}</g>`;
+}
+// 資料夾
+function folder(x, y, w, h, label, op = 1, seed = 3) {
+  if (op <= 0.001) return '';
+  return `<g opacity="${f1(op * 1000) / 1000}">${paper(x + 10, y - 24, w * 0.4, 40, PAL.teal, seed, 'shA')}${paper(x, y, w, h, PAL.kraft, seed + 1)}` +
+    txt(x + w / 2, y + h / 2 + 11, label, { s: 30, w: 1, a: 'middle' }) + '</g>';
+}
+// 小文件（移動中的檔案）
+function doc(x, y, fill = PAL.cream, op = 1, seed = 8) {
+  if (op <= 0.001) return '';
+  return `<g opacity="${f1(op * 1000) / 1000}">${paper(x - 26, y - 34, 52, 68, fill, seed, 'shA', 1.2)}<path d="M${f1(x - 18)} ${f1(y - 24)}h36v8h-36z" fill="${PAL.brick}"/>` +
+    `<path d="M${f1(x - 18)} ${f1(y - 6)}h36v5h-36zM${f1(x - 18)} ${f1(y + 6)}h28v5h-28zM${f1(x - 18)} ${f1(y + 18)}h32v5h-32z" fill="${PAL.kraft}"/></g>`;
+}
+// 剪紙箭頭（平塗紙片）
+function parrow(x1, y, x2, op = 1, col = PAL.brick) {
+  if (op <= 0.001) return '';
+  const d = x2 >= x1 ? 1 : -1, hx = x2 - 22 * d;
+  return `<g opacity="${f1(op * 1000) / 1000}">${poly([[x1, y - 8], [hx, y - 8], [hx, y - 20], [x2, y], [hx, y + 20], [hx, y + 8], [x1, y + 8]], col, 'shA')}</g>`;
+}
+// 勾勾（紙片）
+function check(x, y, s, op = 1, col = PAL.teal) {
+  if (op <= 0.001) return '';
+  return `<g opacity="${f1(op * 1000) / 1000}">${poly([[x - s, y - s * 0.1], [x - s * 0.62, y - s * 0.48], [x - s * 0.25, y + s * 0.02], [x + s * 0.68, y - s * 0.95], [x + s, y - s * 0.58], [x - s * 0.25, y + s * 0.8]], col, 'shA')}</g>`;
+}
+const flap = (w = 7, ph = 0) => 0.5 + 0.5 * Math.sin(GT * w + ph);
+const fx = (n) => (n.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ','));
+
+// ===================== 場景（每段回傳 {back, content}；back 在中景山前面之前畫） =====================
+// ---------- s1 一疊公文 ----------
+function school(op) {
+  if (op <= 0.001) return '';
+  let g = '';
+  g += `<g transform="translate(0 0)">`;
+  // 樹
+  g += `<path d="M330 700h18v-90h-18z" fill="${PAL.ink}"/>` + `<g filter="url(#shMid)"><circle cx="339" cy="590" r="52" fill="${PAL.mid2}"/><circle cx="305" cy="620" r="36" fill="${PAL.mid}"/><circle cx="372" cy="618" r="38" fill="${PAL.mid}"/></g>`;
+  g += `<path d="M1000 700h16v-74h-16z" fill="${PAL.ink}"/>` + `<g filter="url(#shMid)"><circle cx="1008" cy="610" r="44" fill="${PAL.mid}"/><circle cx="980" cy="636" r="30" fill="${PAL.mid2}"/></g>`;
+  // 主體
+  g += paper(400, 470, 520, 240, PAL.brick, 101, 'sh', 2.5);
+  g += poly([[378, 474], [660, 372], [942, 474]], PAL.teal, 'sh');
+  g += paper(600, 300, 120, 150, PAL.kraft, 103, 'sh');
+  g += poly([[584, 304], [660, 240], [736, 304]], PAL.teal, 'sh');
+  g += `<circle cx="660" cy="364" r="34" fill="${PAL.cream}" filter="url(#shA)"/><path d="M657 340h6v26h-6z" fill="${PAL.ink}"/><path d="M660 361h20v6h-20z" fill="${PAL.ink}"/>`;
+  for (let row = 0; row < 2; row++) for (let i = 0; i < 5; i++) {
+    if (i === 2 && row === 1) continue;
+    g += paper(434 + i * 96, 505 + row * 86, 56, 50, PAL.cream, 120 + row * 10 + i, 'shA', 1.2);
+  }
+  g += paper(630, 612, 60, 98, PAL.ink, 140, 'shA', 1);
+  g += `<path d="M880 448V300h6v148z" fill="${PAL.ink}"/>` + poly([[886, 302], [950, 318], [886, 336]], PAL.brick, 'shA');
+  g += '</g>';
+  return `<g opacity="${f1(op * 1000) / 1000}">${g}</g>`;
+}
+function sc1(u) {
+  const back = school(k(u, 0.2, 0.8));
+  let c = head(u, '開場', '一疊公文');
+  // 前景公文紙堆（左下入鏡）
+  const r = rng(7);
+  for (let i = 0; i < 15; i++) {
+    const o = k(u, 0.5 + i * 0.1, 0.4);
+    const dx = (r() - 0.5) * 30, rot = (r() - 0.5) * 6;
+    c += card(70 + dx, 860 - i * 22 - (1 - o) * 30, 320, 34, { fill: i % 3 === 1 ? PAL.kraft : PAL.cream, seed: 200 + i, rot, op: o, f: 'shNear' });
+  }
+  c += card(130, 488, 210, 62, { fill: PAL.cream, seed: 230, rot: -3, op: k(u, 2.4), tape: true },
+    txt(235, 530, '待處理公文', { s: 30, w: 1, a: 'middle' }));
+  // 紙鶴從右上飛入
+  const fl = k(u, 3.0, 3.2);
+  const cx = lerp(1720, 1250, fl), cy = lerp(40, 300, fl) + 10 * Math.sin(GT * 2.6);
+  c += crane(cx, cy, 1.6, flap(8), -1, P(u, 3.0, 3.3));
+  c += tagBY(1130, 396, k(u, 6.6)) + txt(1228, 426, '紙鶴＝AI 小幫手', { s: 30, w: 1, o: k(u, 6.6) });
+  c += card(1010, 520, 440, 170, { op: k(u, 8.2), seed: 240, rot: 1.5, pin: true },
+    txt(1230, 588, '五天裡，跟 AI 有', { s: 30, a: 'middle', c: 'tb' }) + txt(1230, 662, '72 個對話', { s: 64, w: 1, a: 'middle', f: PAL.brick }));
+  return { back, content: c };
+}
+
+// ---------- s2 五天地圖 ----------
+const TOPICS = ['公文排程', '週六整理', '講師費', '成果盤點', '雲端整理', '採購內簽', 'D 槽與 NAS', 'LINE 機器人'];
+function sc2(u) {
+  let c = head(u, '開場', '五天地圖');
+  const sp = k(u, 3.0, 1.2);
+  c += card(650, 200, 300, 180, { op: k(u, 0.5) * (1 - sp), seed: 300, tape: true },
+    txt(800, 310, '72', { s: 100, w: 1, a: 'middle', f: PAL.brick }) + txt(800, 358, '個對話', { s: 30, a: 'middle', c: 'tb' }));
+  c += card(lerp(690, 250, sp), 200, 420, 190, { op: P(u, 3.0, 3.4), seed: 301, rot: -1.5, tape: true },
+    txt(lerp(690, 250, sp) + 210, 302, '57', { s: 92, w: 1, a: 'middle', f: PAL.brick }) + txt(lerp(690, 250, sp) + 210, 358, '排程自動跑', { s: 34, w: 1, a: 'middle', c: 'tb' }));
+  c += card(lerp(490, 930, sp), 200, 420, 190, { op: P(u, 3.0, 3.4), seed: 302, rot: 1.5, tape: true },
+    txt(lerp(490, 930, sp) + 210, 302, '約 15', { s: 92, w: 1, a: 'middle', f: PAL.teal }) + txt(lerp(490, 930, sp) + 210, 358, '親自下指令', { s: 34, w: 1, a: 'middle', c: 'tb' }));
+  c += txt(800, 468, '八大主題', { s: 38, w: 1, a: 'middle', f: PAL.teal, o: k(u, 5.6) });
+  const r = rng(12);
+  TOPICS.forEach((name, i) => {
+    const o = k(u, 6.2 + i * 0.55, 0.45), col = i % 4, row = Math.floor(i / 4);
+    const x = 150 + col * 330, y = 500 + row * 125, rot = (r() - 0.5) * 5;
+    c += card(x, y, 300, 92, { op: o, dy: (1 - o) * -30, seed: 310 + i, rot, tape: true, fill: row ? PAL.cream : '#fbf3dc' },
+      txt(x + 150, y + 58, name, { s: 32, w: 1, a: 'middle' }));
+  });
+  return { content: c };
+}
+
+// ---------- 第 2 版共用小工具 ----------
+// 關鍵影格路徑：keys = [[秒, x, y], ...]，影格之間 ease 補間
+function keyPath(u, keys) {
+  if (u <= keys[0][0]) return [keys[0][1], keys[0][2]];
+  for (let i = 0; i < keys.length - 1; i++) {
+    const [t0, x0, y0] = keys[i], [t1, x1, y1] = keys[i + 1];
+    if (u <= t1) { const e = ease(P(u, t0, t1)); return [lerp(x0, x1, e), lerp(y0, y1, e)]; }
+  }
+  const L = keys.at(-1); return [L[1], L[2]];
+}
+const opv = (o) => f1(o * 1000) / 1000;
+// 叉叉（兩條磚紅紙條）
+function cross(x, y, s, op = 1, seed = 1) {
+  if (op <= 0.001) return '';
+  const bar = (r, sd) => `<g transform="rotate(${r})">${paper(-s, -s * 0.22, 2 * s, s * 0.44, PAL.brick, sd, 'shA', 1)}</g>`;
+  return `<g opacity="${opv(op)}" transform="translate(${f1(x)} ${f1(y)})">${bar(45, seed)}${bar(-45, seed + 1)}</g>`;
+}
+// 鎖頭
+function lock(x, y, s = 1, op = 1) {
+  if (op <= 0.001) return '';
+  return `<g opacity="${opv(op)}" filter="url(#shA)" transform="translate(${f1(x)} ${f1(y)}) scale(${s})">` +
+    `<path d="M-15 0V-12A15 15 0 0 1 15 -12V0h-7v-12A8 8 0 0 0 -8 -12V0z" fill="#6b5a4a"/>` +
+    paper(-21, -2, 42, 34, PAL.brick, 1201, '', 1) + `<circle cx="0" cy="12" r="5" fill="${PAL.cream}"/><path d="M-2 13h4v9h-4z" fill="${PAL.cream}"/></g>`;
+}
+// 鑰匙
+function keyIcon(x, y, s = 1, op = 1) {
+  if (op <= 0.001) return '';
+  return `<g opacity="${opv(op)}" filter="url(#shA)" transform="translate(${f1(x)} ${f1(y)}) scale(${s})">` +
+    `<circle cx="-30" cy="0" r="22" fill="${PAL.kraft}"/><circle cx="-30" cy="0" r="9" fill="${PAL.cream}"/>` +
+    `<path d="M-10 -6h62v12h-62z" fill="${PAL.kraft}"/><path d="M36 6h8v14h-8zM22 6h8v10h-8z" fill="${PAL.kraft}"/></g>`;
+}
+// 剪刀（比喻）
+function scissors(sx, sy, op = 1, s = 1) {
+  if (op <= 0.001) return '';
+  const open = 6 + 16 * Math.abs(Math.sin(GT * 14));
+  const blade = `<polygon points="0,-6 120,-2 120,2 0,8" fill="#5b4a3c"/>`, ring = (yy) => `<circle cx="-34" cy="${yy}" r="20" fill="${PAL.brick}"/><circle cx="-34" cy="${yy}" r="9" fill="${PAL.cream}"/>`;
+  return `<g opacity="${opv(op)}" filter="url(#shA)" transform="translate(${f1(sx - 60 * s)} ${f1(sy)}) scale(${s})">` +
+    `<g transform="rotate(${f1(-open)})">${blade}<path d="M0 -6L-34 -22v12L0 4z" fill="${PAL.brick}"/>${ring(-18)}</g>` +
+    `<g transform="rotate(${f1(open)})">${blade}<path d="M0 6L-34 22v-12L0 -4z" fill="${PAL.brick}"/>${ring(18)}</g><circle r="6" fill="${PAL.ink}"/></g>`;
+}
+// 手機（深青外殼＋奶白螢幕）
+function miniPhone(x, y, w, h, op = 1, seed = 1) {
+  if (op <= 0.001) return '';
+  return `<g opacity="${opv(op)}">${paper(x, y, w, h, PAL.teal, seed, 'sh', 1.5)}${paper(x + 14, y + 40, w - 28, h - 84, PAL.cream, seed + 1, '', 1)}` +
+    `<circle cx="${x + w / 2}" cy="${y + h - 22}" r="10" fill="${PAL.cream}" opacity=".8"/></g>`;
+}
+// 編號圓點
+function numDot(cx, cy, n, op = 1, col = PAL.brick) {
+  if (op <= 0.001) return '';
+  return `<g opacity="${opv(op)}"><circle cx="${cx}" cy="${cy}" r="24" fill="${col}" filter="url(#shA)"/>${txt(cx, cy + 10, String(n), { s: 28, w: 1, a: 'middle', c: 'tb', f: PAL.cream })}</g>`;
+}
+
+// ---------- s3 排程小助手（沒新公文安靜回來／有新公文才推 LINE） ----------
+const SCHED_KEYS = [[0, 800, 220], [1.6, 800, 220], [2.5, 615, 300], [3.0, 615, 300], [3.9, 800, 220], [4.4, 800, 220], [5.3, 615, 300], [5.8, 615, 300], [6.7, 800, 220],
+  [7.6, 800, 220], [8.5, 615, 300], [9.0, 615, 300], [10.3, 1135, 300], [10.9, 1135, 300], [12.2, 800, 220]];
+function scSchedule(u) {
+  let c = head(u, '作法一', '排程當小助手');
+  // 公文系統紙窗
+  let w = paper(140, 250, 440, 360, PAL.cream, 401) + paper(140, 250, 440, 62, PAL.teal, 402, 'shA') + txt(360, 292, '公文系統', { s: 32, w: 1, a: 'middle', f: PAL.cream });
+  for (let i = 0; i < 4; i++) w += paper(182, 344 + i * 62, 356, 36, i === 1 && u > 7.6 ? '#f1d9b8' : PAL.blank, 410 + i, 'shA', 1.2) + `<circle cx="200" cy="${362 + i * 62}" r="7" fill="${PAL.brick}"/>`;
+  c += `<g opacity="${k(u, 0.4)}">${w}</g>`;
+  // 手機：有新公文才收到推播
+  let ph = txt(1290, 226, '手機 LINE', { s: 30, w: 1, a: 'middle' }) + paper(1170, 244, 240, 400, PAL.teal, 420, 'sh', 1.5) + paper(1190, 290, 200, 300, PAL.cream, 421, '', 1);
+  ph += `<circle cx="1290" cy="618" r="11" fill="${PAL.cream}" opacity=".8"/>`;
+  for (let i = 0; i < 3; i++) {
+    const bo = k(u, 10.6 + i * 0.4, 0.4);
+    ph += card(1206, 308 + i * 84, 168, 62, { op: bo, fill: PAL.mid, seed: 430 + i, f: 'shA' }, txt(1276, 349 + i * 84, '新公文', { s: 28, w: 1, a: 'middle', f: PAL.cream }) +
+      (i === 0 ? `<circle cx="1352" cy="${339 + i * 84}" r="17" fill="${PAL.brick}"/>` + txt(1352, 348 + i * 84, '急', { s: 24, w: 1, a: 'middle', c: 'tb', f: PAL.cream }) : ''));
+  }
+  c += `<g opacity="${k(u, 0.8)}">${ph}</g>`;
+  // 時鐘
+  const mAng = 360 * (u / 15) * 3, hAng = mAng / 12 + 60;
+  c += `<g opacity="${k(u, 1.2)}"><circle cx="800" cy="380" r="84" fill="${PAL.brick}" filter="url(#sh)"/><circle cx="800" cy="380" r="70" fill="${PAL.cream}"/>`;
+  for (let i = 0; i < 12; i++) { const a = i * Math.PI / 6; c += `<circle cx="${f1(800 + 58 * Math.sin(a))}" cy="${f1(380 - 58 * Math.cos(a))}" r="${i % 3 ? 3 : 5}" fill="${PAL.ink}"/>`; }
+  c += `<path d="M796 384V334h8v50z" fill="${PAL.ink}" transform="rotate(${f1(mAng)} 800 380)"/><path d="M795 384V350h10v34z" fill="${PAL.teal}" transform="rotate(${f1(hAng)} 800 380)"/><circle cx="800" cy="380" r="8" fill="${PAL.brick}"/></g>`;
+  // 紙鶴：前兩趟查完安靜回來；第三趟有新公文才飛去手機
+  const [cx, cy] = keyPath(u, SCHED_KEYS), [nx] = keyPath(u + 0.05, SCHED_KEYS);
+  c += crane(cx, cy + 6 * Math.sin(GT * 2.4), 1.15, flap(9), nx < cx - 0.01 ? -1 : 1, k(u, 1.0));
+  c += txt(905, 210, '沒新公文 → 安靜回來', { s: 26, w: 1, c: 'tb', f: PAL.teal, o: k(u, 3.9) * (1 - k(u, 7.2)) });
+  c += txt(905, 210, '有新公文 → 推 LINE', { s: 26, w: 1, c: 'tb', f: PAL.brick, o: k(u, 8.6) * (1 - k(u, 11.6)) });
+  // 數字
+  const n54 = Math.round(54 * k(u, 1.4, 1.6));
+  c += card(650, 488, 300, 124, { op: k(u, 1.4), seed: 440, tape: true },
+    txt(800, 556, `${n54} 次`, { s: 62, w: 1, a: 'middle', f: PAL.brick }) + txt(800, 598, '每小時查公文', { s: 28, a: 'middle', c: 'tb' }));
+  c += card(120, 650, 500, 130, { op: k(u, 4.0), seed: 441, rot: -1, pin: true },
+    txt(150, 712, '沒新公文 → 安靜回來', { s: 30, w: 1, c: 'tb' }) + txt(150, 762, '47 次', { s: 44, w: 1, f: PAL.brick }) + txt(272, 760, '不通知', { s: 30, w: 1, c: 'tb', f: PAL.teal }));
+  c += card(980, 650, 520, 130, { op: k(u, 10.4), seed: 442, rot: 1, pin: true },
+    txt(1010, 712, '有新公文 → 才推 LINE', { s: 30, w: 1, c: 'tb' }) + txt(1010, 762, '3 件', { s: 44, w: 1, f: PAL.brick }) + txt(1118, 760, '限辦 3 天內標「急」', { s: 26, w: 1, c: 'tb', f: PAL.teal }));
+  return { content: c };
+}
+
+// ---------- s4 LINE 推播怎麼建 ----------
+function scLinePush(u) {
+  let c = head(u, '作法一', 'LINE 推播怎麼建');
+  const steps = [['老師自己建 LINE 頻道', 0.6], ['金鑰放本機私人檔', 2.2], ['推播程式只推給本人', 3.8], ['送出前先做格式檢查', 5.6]];
+  steps.forEach(([s, t0], i) => {
+    const o = k(u, t0), y = 206 + i * 96;
+    c += card(110, y, 720, 80, { op: o, dy: (1 - o) * -20, seed: 1100 + i, rot: (i % 2 ? 0.6 : -0.6), fill: i === 3 ? '#fbf3dc' : PAL.cream },
+      `<circle cx="152" cy="${y + 40}" r="24" fill="${i === 3 ? PAL.teal : PAL.brick}"/>` + txt(152, y + 50, String(i + 1), { s: 28, w: 1, a: 'middle', c: 'tb', f: PAL.cream }) +
+      txt(196, y + 52, s, { s: 32, w: 1 }));
+  });
+  c += lock(590, 342, 1, k(u, 2.7)) + txt(630, 356, '不貼到對話', { s: 26, w: 1, c: 'tb', f: PAL.brick, o: k(u, 2.9) });
+  // 本人手機與老師
+  c += txt(1360, 222, '本人手機', { s: 30, w: 1, a: 'middle', o: k(u, 4.2) });
+  c += miniPhone(1260, 238, 200, 330, k(u, 4.2), 1120);
+  c += parrow(842, 438, 1246, k(u, 4.6));
+  c += txt(1044, 416, '只推給本人', { s: 26, w: 1, a: 'middle', c: 'tb', f: PAL.teal, o: k(u, 5.0) });
+  c += card(1284, 300, 152, 60, { op: k(u, 11.0, 0.4), fill: PAL.mid, seed: 1121, f: 'shA' }, txt(1360, 340, '新公文', { s: 28, w: 1, a: 'middle', f: PAL.cream }));
+  c += teacher(1420, 840, 0.7, { op: k(u, 0.6) });
+  // 格式檢查：三張編號卡
+  const ids = [['頻道編號', '擋下', false], ['官方帳號 ID', '擋下', false], ['使用者編號', 'U＋32 碼', true]];
+  ids.forEach(([name, sub, ok], i) => {
+    const x = 110 + i * 340, t0 = 6.2 + i * 0.6, o = k(u, t0);
+    const mark = 8.2 + i * 0.7;
+    c += card(x, 610, 310, 150, { op: o, seed: 1130 + i, rot: (i - 1) * 1.2, fill: ok ? '#fbf1d0' : PAL.cream, tape: true },
+      txt(x + 30, 672, name, { s: 30, w: 1, c: 'tb' }) + txt(x + 30, 728, sub, { s: 30, w: 1, c: 'tb', f: ok ? PAL.teal : PAL.brick, o: ok ? 1 : k(u, mark) }) +
+      (ok ? check(x + 262, 690, 26, k(u, mark)) : cross(x + 262, 690, 26, k(u, mark), 1140 + i * 2)));
+  });
+  return { content: c };
+}
+
+// ---------- s5 用 LINE 下指令 ----------
+const CMD_NODES = [['手機 LINE', '', 70, 200, PAL.cream], ['LINE 平台', '', 330, 200, '#fbf3dc'], ['雲端收件站', '驗簽章、白名單', 590, 260, PAL.kraft], ['本機領取', 'clock', 920, 260, '#fbf3dc'], ['指令回覆', '只讀', 1250, 270, PAL.cream]];
+function scLineCmd(u) {
+  let c = head(u, '作法一', '用 LINE 下指令');
+  CMD_NODES.forEach(([name, sub, x, w, fill], i) => {
+    const o = k(u, 0.5 + i * 0.9);
+    let inner = txt(x + w / 2, sub ? 310 : 336, name, { s: 32, w: 1, a: 'middle' });
+    if (sub === 'clock') {
+      const a = 360 * (u / 2);
+      inner += `<circle cx="${x + 62}" cy="360" r="24" fill="${PAL.cream}" filter="url(#shA)"/><path d="M${x + 60} 362v-18h4v18z" fill="${PAL.ink}" transform="rotate(${f1(a)} ${x + 62} 360)"/>` +
+        txt(x + 98, 370, '每 20 秒', { s: 28, w: 1, c: 'tb', f: PAL.teal });
+    } else if (sub) inner += txt(x + w / 2, 362, sub, { s: 26, w: 1, a: 'middle', c: 'tb', f: PAL.teal });
+    c += card(x, 250, w, 150, { op: o, seed: 1200 + i, rot: (i % 2 ? 1 : -1) * 0.8, fill, tape: true }, inner);
+    if (i < 4) c += parrow(x + w + 6, 325, CMD_NODES[i + 1][2] - 6, k(u, 0.9 + i * 0.9));
+  });
+  // 訊息信封沿著流程走
+  const env = keyPath(u, [[4.8, 170, 222], [5.6, 430, 222], [6.4, 720, 222], [7.4, 1050, 222], [8.4, 1385, 222]]);
+  const eo = P(u, 4.8, 5.0) * (1 - P(u, 8.4, 8.7));
+  if (eo > 0.001) c += `<g opacity="${opv(eo)}">${paper(env[0] - 28, env[1] - 18, 56, 36, PAL.cream, 1210, 'shA', 1)}${poly([[env[0] - 26, env[1] - 16], [env[0] + 26, env[1] - 16], [env[0], env[1] + 4]], PAL.brick)}</g>`;
+  // 4 個唯讀指令
+  c += txt(800, 520, '4 個唯讀指令', { s: 32, w: 1, a: 'middle', f: PAL.teal, o: k(u, 8.6) });
+  ['說明', '狀態', '查公文', '最近公文'].forEach((s, i) => {
+    const o = k(u, 8.9 + i * 0.35);
+    c += card(310 + i * 250, 548, 230, 90, { op: o, dy: (1 - o) * 20, seed: 1220 + i, rot: (i % 2 ? 1 : -1), f: 'shA', fill: i % 2 ? PAL.cream : '#fbf3dc' },
+      txt(425 + i * 250, 606, s, { s: 32, w: 1, a: 'middle' }));
+  });
+  // 推回手機（紙條沿底部繞回）
+  const rk = k(u, 10.6, 1.4);
+  if (rk > 0.001) {
+    c += `<path d="M1385 404V706H170V430" fill="none" stroke="${PAL.kraft}" stroke-width="22" stroke-linejoin="round" filter="url(#shMid)" pathLength="1000" stroke-dasharray="${f1(1000 * rk)} 1000"/>`;
+    if (rk > 0.98) c += poly([[146, 436], [194, 436], [170, 404]], PAL.kraft, 'shA');
+    c += txt(780, 680, '推回手機', { s: 30, w: 1, a: 'middle', f: PAL.brick, o: P(u, 11.4, 11.8) });
+  }
+  c += card(420, 756, 760, 66, { op: k(u, 12.0), seed: 1230, pin: true }, txt(800, 800, '金鑰與 Webhook 由老師自己設定', { s: 28, w: 1, a: 'middle', c: 'tb' }));
+  return { content: c };
+}
+
+
+// ---------- s6 歷史公文當範本（作法二） ----------
+function scTemplate(u) {
+  let c = head(u, '作法二', '歷史公文當範本');
+  // 去年的簽
+  let old = txt(290, 306, '去年的簽', { s: 34, w: 1, a: 'middle' });
+  for (let i = 0; i < 5; i++) old += `<path d="M172 ${340 + i * 52}h${i === 4 ? 150 : 236}v18H172z" fill="#e3d79a"/>`;
+  c += card(140, 250, 300, 380, { op: k(u, 0.4), fill: PAL.kraft, seed: 501, rot: -2 }, old);
+  // 複製出新草稿
+  const cp = k(u, 1.8, 1.6), dx = lerp(150, 560, cp), drot = lerp(-2, 1.2, cp);
+  const slots = [['報價單', 4.6], ['會議紀錄', 6.3], ['附件 5 份', 8.0]];
+  let dr = txt(dx + 190, 296, '新草稿', { s: 34, w: 1, a: 'middle', f: PAL.teal });
+  slots.forEach((_, i) => { dr += paper(dx + 30, 330 + i * 92, 320, 72, PAL.blank, 520 + i, '', 1.5); });
+  c += card(dx, 240, 380, 420, { op: P(u, 1.8, 2.1), seed: 510, rot: drot }, dr);
+  c += card(440, 184, 172, 52, { op: k(u, 2.6), fill: PAL.brick, seed: 511, f: 'shA' }, txt(526, 220, '複製公文', { s: 28, w: 1, a: 'middle', f: PAL.cream }));
+  // 雲端資料夾與飛入的紙片
+  c += folder(1180, 230, 300, 170, '雲端資料夾', k(u, 3.6), 530);
+  slots.forEach(([name, t0], i) => {
+    const f = k(u, t0, 1.3);
+    if (P(u, t0, t0 + 0.2) <= 0) return;
+    const x = lerp(1190, 590, f), y = lerp(290, 330 + i * 92, f) - 140 * Math.sin(Math.PI * f), rot = lerp(14, 1.2, f);
+    c += card(x, y, 320, 72, { op: P(u, t0, t0 + 0.2), seed: 540 + i, rot, f: 'shA' },
+      `<path d="M${f1(x)} ${f1(y)}h14v72h-${14}z" fill="${PAL.brick}"/>` + txt(x + 168, y + 47, name, { s: 30, w: 1, a: 'middle' }));
+  });
+  // 老師舉起印章
+  c += teacher(1300, 820, 1.0, { op: k(u, 9.8), arm: k(u, 10.6, 0.8), stamp: true });
+  c += card(560, 700, 560, 112, { op: k(u, 11.6), seed: 560, rot: -1, tape: true },
+    txt(840, 750, '創號、陳核：老師自己按', { s: 34, w: 1, a: 'middle', f: PAL.brick }) + txt(840, 794, 'AI 只做到草稿，不送出', { s: 26, a: 'middle', c: 'tb' }));
+  return { content: c };
+}
+
+// ---------- s7 初期先討論習慣 ----------
+const HABITS = ['由職請公假、由職帶隊 → 請假', '公告、存參 → 不用', '還沒核完的不用等', '檔名最後加請假日'];
+function scDiscuss(u) {
+  let c = head(u, '作法三', '初期先討論習慣');
+  c += card(1250, 196, 230, 62, { op: k(u, 0.4), fill: PAL.brick, seed: 1300, f: 'shA', rot: 2 }, txt(1365, 238, '建置初期', { s: 30, w: 1, a: 'middle', f: PAL.cream }));
+  c += teacher(270, 830, 1.05, { op: k(u, 0.3), nod: 5 * Math.sin(GT * 3) * k(u, 3.0) * (1 - k(u, 10.6)) });
+  c += crane(1300, 400 + 10 * Math.sin(GT * 2.2), 1.5, flap(6), -1, k(u, 0.6));
+  c += bubble(560, 196, 560, 110, 1190, 330, k(u, 1.0), ['批核怎麼寫，算要請假？'], 32, 1301);
+  HABITS.forEach((s, i) => {
+    const y = 350 + i * 100, o = k(u, 3.0 + i * 2.0);
+    if (o <= 0.001) return;
+    c += `<g opacity="${opv(o)}" transform="translate(${f1((1 - o) * -30)} 0)">` + poly([[444, y + 26], [398, y + 60], [444, y + 56]], PAL.cream, 'shA') +
+      card(440, y, 640, 80, { seed: 1310 + i, rot: (i % 2 ? 0.6 : -0.6) }, txt(470, y + 51, s, { s: 30, w: 1, c: 'tb' })) + '</g>';
+  });
+  c += card(1160, 520, 300, 72, { op: k(u, 11.4), fill: PAL.teal, seed: 1320, f: 'shA', rot: -1.5 }, txt(1310, 567, '好，記下來！', { s: 30, w: 1, a: 'middle', f: PAL.cream }));
+  return { content: c };
+}
+
+// ---------- s8 存進記憶照著做 ----------
+const MEMO = [['由職請公假／帶隊', '→ 要請假'], ['公告、存參', '→ 不用請假'], ['還沒核完的', '不用等'], ['檔名最後', '加請假日'], ['受領人清冊', '用指定範本'], ['公告、存參', '不建行程']];
+const MEMO_FILL = [PAL.cream, PAL.note1, PAL.note2, PAL.cream, PAL.note1, '#f2c9b4'];
+const KEEP = [2, 7, 9, 16];
+function scMemory(u) {
+  let c = head(u, '作法三', '存進記憶照著做');
+  // 記憶板（軟木，比喻）
+  const bo = k(u, 0.3);
+  c += `<g opacity="${bo}">${paper(830, 196, 700, 584, PAL.corkFrame, 701, 'sh', 2)}${paper(852, 218, 656, 540, PAL.cork, 702, '', 1.5)}</g>`;
+  const dots = rng(5); let speck = '';
+  for (let i = 0; i < 60; i++) speck += `<circle cx="${f1(866 + dots() * 628)}" cy="${f1(232 + dots() * 512)}" r="${f1(1.5 + dots() * 2)}" fill="#9c744a"/>`;
+  c += `<g opacity="${f1(bo * 0.7)}">${speck}</g>`;
+  c += card(1070, 168, 210, 58, { op: bo, fill: PAL.kraft, seed: 703, f: 'shA' }, txt(1175, 208, '記憶板', { s: 32, w: 1, a: 'middle' }));
+  c += tagBY(1296, 178, bo);
+  // 討論結果紙堆（第一階段）
+  c += card(150, 300, 260, 110, { op: k(u, 0.3) * (1 - k(u, 5.4)), fill: PAL.kraft, seed: 1400, tape: true }, txt(280, 368, '討論結果', { s: 34, w: 1, a: 'middle' }));
+  // 紙條飛上記憶板（兩欄三列）
+  MEMO.forEach(([l1, l2], i) => {
+    const late = i === 5, t0 = late ? 12.3 : 0.6 + i * 0.9, dur = late ? 1.0 : 0.9;
+    const f = k(u, t0, dur), a0 = P(u, t0, t0 + 0.15);
+    if (a0 <= 0) return;
+    const tx = 870 + (i % 2) * 320, ty = 246 + Math.floor(i / 2) * 124, rot = ((i * 53) % 5 - 2) * 0.7;
+    const sx0 = late ? 430 : 280, sy0 = late ? 560 : 350;
+    const x = lerp(sx0, tx, f), y = lerp(sy0, ty, f) - 100 * Math.sin(Math.PI * f), s = lerp(0.5, 1, f);
+    const inner = txt(tx + 150, ty + 44, l1, { s: 28, w: 1, a: 'middle' }) + txt(tx + 150, ty + 84, l2, { s: 28, w: 1, a: 'middle', f: late ? PAL.brick : PAL.ink });
+    const body = card(tx, ty, 300, 104, { fill: MEMO_FILL[i], seed: 1410 + i, rot, pin: f > 0.95 }, inner);
+    c += `<g opacity="${opv(a0)}" transform="translate(${f1(x - tx * s)} ${f1(y - ty * s)}) scale(${opv(s)}) rotate(${f1(lerp(-16, 0, f))} ${tx + 150} ${ty + 52})">${body}</g>`;
+  });
+  // 紙鶴照著做
+  const [cx, cy] = keyPath(u, [[5.6, 1180, 160], [6.6, 600, 300]]);
+  c += crane(cx, cy + 8 * Math.sin(GT * 2.5), 1.2, flap(8), -1, k(u, 5.6));
+  c += card(120, 262, 400, 84, { op: k(u, 6.6), seed: 1420, rot: -1, tape: true }, txt(150, 318, 'AI 照著做', { s: 36, w: 1, f: PAL.teal }) + check(470, 304, 22, 1));
+  // 小插曲：18 筆行程剪掉 14 筆
+  c += txt(120, 424, '週六排程建了 18 筆行程', { s: 28, w: 1, c: 'tb', o: k(u, 8.0) });
+  const cutOrder = []; for (let i = 0; i < 18; i++) if (!KEEP.includes(i)) cutOrder.push(i);
+  const pos = (i) => [120 + (i % 6) * 106, 444 + Math.floor(i / 6) * 74];
+  for (let i = 0; i < 18; i++) {
+    const [x, y] = pos(i), o = k(u, 8.2 + i * 0.05, 0.35), j = cutOrder.indexOf(i), tj = 9.3 + j * 0.2;
+    if (j < 0 || u < tj) {
+      const hi = j < 0 ? k(u, 12.0) : 0;
+      c += card(x, y, 92, 60, { op: o, seed: 1430 + i, f: 'shA', fill: hi ? '#fbf1d0' : PAL.cream },
+        `<path d="M${x} ${y}h92v12H${x}z" fill="${hi ? PAL.teal : PAL.brick}"/>` + txt(x + 46, y + 48, '行程', { s: 26, w: 1, a: 'middle' }));
+    } else {
+      const f = P(u, tj, tj + 1.1);
+      if (f < 1) {
+        const yy = 260 * f * f, op = opv(1 - f);
+        c += `<g opacity="${op}" transform="translate(${f1(-28 * f)} ${f1(yy)}) rotate(${f1(-26 * f)} ${x + 23} ${y + 30})">${paper(x, y, 45, 60, PAL.cream, 1460 + i, 'shA', 1.2)}<path d="M${x} ${y}h45v12H${x}z" fill="${PAL.brick}"/></g>`;
+        c += `<g opacity="${op}" transform="translate(${f1(28 * f)} ${f1(yy * 1.1)}) rotate(${f1(28 * f)} ${x + 69} ${y + 30})">${paper(x + 47, y, 45, 60, PAL.cream, 1480 + i, 'shA', 1.2)}<path d="M${x + 47} ${y}h45v12h-45z" fill="${PAL.brick}"/></g>`;
+      }
+    }
+  }
+  const so = k(u, 9.0, 0.3) * (1 - k(u, 12.0, 0.4));
+  if (so > 0.001) {
+    const jj = clamp((u - 9.3) / 0.2, 0, 13), j0 = Math.floor(jj), jf = jj - j0;
+    const [ax, ay] = pos(cutOrder[j0]), [bx, by] = pos(cutOrder[Math.min(13, j0 + 1)]);
+    c += scissors(lerp(ax, bx, ease(jf)) + 46, lerp(ay, by, ease(jf)) + 30, so, 0.75);
+  }
+  c += tagBY(120, 676, k(u, 9.2)) + txt(218, 706, '剪刀＝刪掉不該建的行程', { s: 26, w: 1, o: k(u, 9.2) });
+  c += card(190, 740, 330, 74, { op: k(u, 12.0), seed: 1490, rot: 1, pin: true }, txt(355, 790, '刪 14 筆，剩 4 筆', { s: 30, w: 1, a: 'middle', f: PAL.brick }));
+  return { content: c };
+}
+
+
+// ---------- s9 連接器與瀏覽器（作法四） ----------
+const UP = [[330, 400], [720, 190], [1130, 400]], LO = [[330, 480], [720, 690], [1130, 480]];
+function scTools(u) {
+  let c = head(u, '作法四', '工具分工、讀回核對');
+  const ro = k(u, 0.6);
+  const road = (p, col) => `<path d="M${p[0][0]} ${p[0][1]}Q${p[1][0]} ${p[1][1]} ${p[2][0]} ${p[2][1]}" fill="none" stroke="${col}" stroke-width="46" stroke-linecap="round" filter="url(#shMid)"/>`;
+  c += `<g opacity="${ro}">${road(UP, PAL.kraft)}${road(LO, '#d8cf98')}</g>`;
+  c += folder(80, 340, 270, 200, '雲端硬碟', k(u, 0.3), 750);
+  c += folder(1150, 340, 300, 200, '整理後位置', k(u, 0.5), 752).replace(/(<text[^>]*?)y="[\d.]+"/, '$1y="410"');
+  c += card(560, 252, 340, 76, { op: k(u, 1.2), fill: PAL.teal, seed: 754, f: 'shA' }, txt(730, 302, '連接器：搬得動', { s: 30, w: 1, a: 'middle', f: PAL.cream }));
+  c += card(540, 548, 380, 76, { op: k(u, 6.8), fill: PAL.brick, seed: 755, f: 'shA' }, txt(730, 598, '瀏覽器：舊檔改走這條', { s: 30, w: 1, a: 'middle', f: PAL.cream }));
+  // 一般檔案走上路
+  let arrived = 0;
+  for (let j = 0; j < 3; j++) {
+    const s0 = 2.0 + j * 0.9, t = P(u, s0, s0 + 1.6);
+    if (t >= 1) arrived++;
+    if (t > 0 && t < 1) { const [x, y] = qpt(UP[0], UP[1], UP[2], ease(t)); c += doc(x, y - 30, PAL.cream, Math.min(1, t * 6), 760 + j); }
+  }
+  // 舊檔：卡住 → 改走下路
+  const oldT = u < 5.0 ? -1 : u < 6.2 ? 0.3 * ease(P(u, 5.0, 6.2)) : u < 7.8 ? 0.3 : 0.3 + 0.7 * ease(P(u, 7.8, 9.6));
+  if (oldT >= 0 && u < 9.6) {
+    let [x, y] = qpt(UP[0], UP[1], UP[2], oldT);
+    if (u >= 6.2 && u < 7.2) x += 5 * Math.sin(GT * 40);
+    if (u >= 7.2 && u < 7.8) { const [lx, ly] = qpt(LO[0], LO[1], LO[2], 0.3); const d = ease(P(u, 7.2, 7.8)); x = lerp(x, lx, d); y = lerp(y, ly, d); }
+    if (u >= 7.8) [x, y] = qpt(LO[0], LO[1], LO[2], oldT);
+    c += doc(x, y - 30, PAL.kraft, Math.min(1, (u - 5.0) * 4), 770);
+    c += txt(x, y - 76, '舊檔', { s: 26, w: 1, a: 'middle', c: 'tb', f: PAL.ink });
+  }
+  if (u >= 9.6) arrived++;
+  const sx = qpt(UP[0], UP[1], UP[2], 0.3);
+  c += txt(sx[0] + 40, sx[1] - 92, '✕ 搬不動', { s: 30, w: 1, f: PAL.brick, o: P(u, 6.2, 6.4) * (1 - P(u, 7.6, 8.0)) });
+  // 抵達的檔案疊在目的地
+  for (let i = 0; i < arrived; i++) c += doc(1250 + i * 30, 500 - i * 3, i === 3 ? PAL.kraft : PAL.cream, 1, 780 + i);
+  c += card(1150, 236, 300, 74, { op: k(u, 3.5), fill: PAL.cream, seed: 790, rot: 1, tape: true }, txt(1280, 286, '讀回核對', { s: 32, w: 1, a: 'middle', f: PAL.teal }) + check(1400, 276, 18, 1));
+  const n = Math.round(1112 * k(u, 10.4, 1.4));
+  c += card(300, 730, 470, 92, { op: k(u, 10.4), seed: 791, rot: -1, pin: true }, txt(535, 790, `索引重建 ${fx(n)} 筆`, { s: 36, w: 1, a: 'middle' }));
+  const z = k(u, 12.0, 1.0);
+  c += card(830, 730, 470, 92, { op: k(u, 11.8), seed: 792, rot: 1, pin: true }, txt(1065, 790, `公開連結 → ${z < 1 ? '…' : '0'}`, { s: 36, w: 1, a: 'middle', f: z < 1 ? PAL.ink : PAL.brick }));
+  return { content: c };
+}
+
+// ---------- s10 兩種瀏覽器 ----------
+const BROWSERS = [
+  { x: 90, title: 'Chrome 擴充功能', sub: '（Claude in Chrome）', head: PAL.teal, t0: 0.5,
+    lines: ['在你自己的 Chrome 裡操作', '沿用你已登入的網站', '用在：公文系統排程'], note: '擴充沒連上時排程會失敗' },
+  { x: 830, title: '桌面版內建瀏覽器', sub: '（Claude app 裡）', head: PAL.brick, t0: 6.0,
+    lines: ['Claude app 裡的瀏覽器窗格', '和 Chrome 分開', '要在裡面自己登入一次'], note: '窗格在背景時對話框不會出現' },
+];
+function scBrowsers(u) {
+  let c = head(u, '作法四', '兩種瀏覽器');
+  BROWSERS.forEach((b, bi) => {
+    const o = k(u, b.t0), x = b.x, W = 680;
+    if (o <= 0.001) return;
+    let g = paper(x, 210, W, 90, b.head, 1500 + bi * 10, 'shA', 2) +
+      txt(x + W / 2, 248, b.title, { s: 34, w: 1, a: 'middle', f: PAL.cream }) + txt(x + W / 2, 284, b.sub, { s: 26, a: 'middle', c: 'tb', f: PAL.cream });
+    // 小瀏覽器插圖
+    g += paper(x + 60, 318, W - 120, 132, '#f6efd6', 1501 + bi * 10, 'shA', 1.5) + paper(x + 60, 318, W - 120, 30, PAL.kraft, 1502 + bi * 10, '', 1);
+    for (let d = 0; d < 3; d++) g += `<circle cx="${x + 84 + d * 22}" cy="333" r="6" fill="${[PAL.brick, '#d9a21b', PAL.mid][d]}"/>`;
+    if (bi === 0) {
+      // 擴充功能拼圖
+      g += `<g filter="url(#shA)"><path d="M${x + 520} 362h40v40h-40z" fill="${PAL.teal}"/><circle cx="${x + 540}" cy="362" r="10" fill="${PAL.teal}"/><circle cx="${x + 560}" cy="382" r="10" fill="${PAL.teal}"/></g>`;
+      for (let r = 0; r < 3; r++) g += `<path d="M${x + 90} ${372 + r * 24}h${r === 2 ? 220 : 340}v12h-${r === 2 ? 220 : 340}z" fill="${PAL.blank}"/>`;
+    } else {
+      // app 視窗左邊對話、右邊瀏覽器窗格
+      g += paper(x + 76, 360, 200, 78, PAL.cream, 1503, '', 1) + paper(x + 290, 360, 300, 78, '#e6f0ea', 1504, '', 1);
+      for (let r = 0; r < 2; r++) g += `<path d="M${x + 92} ${376 + r * 26}h${r ? 110 : 160}v12h-${r ? 110 : 160}z" fill="${PAL.blank}"/>`;
+      g += txt(x + 440, 408, '瀏覽器窗格', { s: 26, w: 1, a: 'middle', c: 'tb', f: PAL.teal });
+    }
+    b.lines.forEach((s, i) => {
+      const lo = k(u, b.t0 + 0.9 + i * 0.6);
+      g += `<circle cx="${x + 64}" cy="${510 + i * 56}" r="9" fill="${b.head}" opacity="${lo}"/>` + txt(x + 86, 521 + i * 56, s, { s: 30, w: 1, c: 'tb', o: lo });
+    });
+    const no = k(u, b.t0 + 3.0);
+    g += `<g opacity="${no}">${paper(x + 40, 680, W - 80, 62, bi ? PAL.note2 : PAL.note1, 1505 + bi * 10, 'shA', 1.5)}${txt(x + W / 2, 721, '注意：' + b.note, { s: 26, w: 1, a: 'middle', c: 'tb', f: PAL.brick })}</g>`;
+    c += card(x, 210, W, 560, { op: o, seed: 1509 + bi * 10, rot: bi ? 0.6 : -0.6 }, g);
+  });
+  const [cx, cy] = keyPath(u, [[1.6, 560, 168], [5.0, 640, 168], [6.6, 1080, 168], [14, 1240, 168]]);
+  c += crane(cx, cy + 8 * Math.sin(GT * 2.6), 0.75, flap(8), 1, k(u, 1.6));
+  return { content: c };
+}
+
+// ---------- s11 不碰帳密 ----------
+function scNoPassword(u) {
+  let c = head(u, '作法四', '不碰帳密');
+  const xs = [90, 600, 1110];
+  xs.forEach((x, i) => {
+    const o = k(u, 0.6 + i * 2.6);
+    if (o <= 0.001) return;
+    let g = numDot(x + 44, 344, i + 1, 1);
+    if (i === 0) {
+      g += txt(x + 200, 400, '老師自己登入', { s: 34, w: 1, a: 'middle' }) + keyIcon(x + 210, 462, 1.1) +
+        txt(x + 200, 530, '或讓瀏覽器的密碼', { s: 26, a: 'middle', c: 'tb' }) + txt(x + 200, 562, '管理員自己填', { s: 26, a: 'middle', c: 'tb' });
+    } else if (i === 1) {
+      g += txt(x + 200, 400, 'AI 只用登入後畫面', { s: 32, w: 1, a: 'middle' }) + paper(x + 90, 424, 110, 84, '#f6efd6', 1601, 'shA', 1.2);
+      for (let r = 0; r < 3; r++) g += `<path d="M${x + 104} ${440 + r * 20}h${r === 2 ? 50 : 80}v9h-${r === 2 ? 50 : 80}z" fill="${PAL.kraft}"/>`;
+      g += crane(x + 280, 476 + 5 * Math.sin(GT * 2.4), 0.6, flap(7), -1, 1) + paper(x + 150, 524, 100, 46, PAL.teal, 1602, 'shA', 1.2) + txt(x + 200, 557, '只讀', { s: 28, w: 1, a: 'middle', f: PAL.cream });
+    } else {
+      g += txt(x + 200, 400, '登入過期', { s: 34, w: 1, a: 'middle' }) + paper(x + 100, 428, 200, 56, PAL.mid, 1603, 'shA', 1.2) +
+        txt(x + 200, 466, '推一次提醒', { s: 28, w: 1, a: 'middle', f: PAL.cream }) + txt(x + 200, 548, '→ 老師自己重登', { s: 28, w: 1, a: 'middle', c: 'tb', f: PAL.teal });
+    }
+    c += card(x, 300, 400, 290, { op: o, dy: (1 - o) * 24, seed: 1610 + i, rot: (i - 1) * 0.8, tape: true }, g);
+    if (i < 2) c += parrow(x + 408, 445, xs[i + 1] - 8, k(u, 2.0 + i * 2.6));
+  });
+  const bk = P(u, 9.2, 9.6);
+  if (bk > 0) {
+    const sc = lerp(1.5, 1, ease(bk));
+    c += `<g opacity="${opv(Math.min(1, bk * 2))}" transform="translate(800 696) rotate(-2) scale(${f1(sc * 100) / 100})">${paper(-400, -62, 800, 124, PAL.brick, 1620, 'shNear', 2.5)}${txt(0, 22, 'AI 不輸入帳密', { s: 64, w: 1, a: 'middle', f: PAL.cream })}</g>`;
+  }
+  return { content: c };
+}
+
+// ---------- s12 收束 ----------
+const FOUR = [['作法一', '排程＋LINE'], ['作法二', '範本'], ['作法三', '討論→記憶'], ['作法四', '工具分工']];
+function scFinale(u) {
+  let c = head(u, '收束', 'AI 動手、人決定');
+  ['人先登入', '人教習慣', '人按送出'].forEach((s, i) => {
+    const o = k(u, 4.4 + i * 0.6);
+    c += card(530 + i * 200, 196, 180, 60, { op: o, dy: (1 - o) * -16, fill: PAL.teal, seed: 1700 + i, f: 'shA', rot: (i - 1) * 1.5 }, txt(620 + i * 200, 236, s, { s: 28, w: 1, a: 'middle', f: PAL.cream }));
+  });
+  c += card(380, 290, 840, 140, { op: k(u, 6.6, 0.7), seed: 1710, tape: true, f: 'shNear' }, txt(800, 384, 'AI 動手，人做決定', { s: 70, w: 1, a: 'middle', f: PAL.brick }));
+  FOUR.forEach(([a, b], i) => {
+    const x = 95 + i * 360, o = k(u, 1.0 + i * 0.6);
+    c += card(x, 520, 330, 180, { op: o, dy: (1 - o) * 30, seed: 1720 + i, rot: (i % 2 ? 1 : -1) * 1.2, tape: true, fill: i % 2 ? PAL.cream : '#fbf3dc' },
+      txt(x + 165, 584, a, { s: 28, w: 1, a: 'middle', c: 'tb', f: PAL.teal }) + txt(x + 165, 652, b, { s: 40, w: 1, a: 'middle' }));
+  });
+  c += crane(220, 370 + 12 * Math.sin(GT * 2.2), 1.3, flap(6), 1, k(u, 7.6));
+  c += teacher(1400, 500, 0.8, { op: k(u, 7.8), nod: 6 * Math.sin(GT * 1.2) });
+  return { content: c };
+}
+
+const SEGS = [
+  { len: 12, grp: '開場', name: '一疊公文', scene: sc1,
+    cap: '一位行政老師，五天裡跟 AI 有 <b>72 個對話</b>。AI 到底幫了哪些忙？（紙鶴＝AI 小幫手，比喻）' },
+  { len: 13, grp: '開場', name: '五天地圖', scene: sc2,
+    cap: '其中 <b>57 個是排程自動跑</b>，約 15 個是親自下指令，涵蓋八大主題。' },
+  { len: 15, grp: '作法一 排程＋LINE', name: '排程小助手', scene: scSchedule,
+    cap: '作法一：<b>排程當小助手</b>。每小時查公文 54 次，47 次沒新公文就不吵你；<b>有新公文才推 LINE</b>，共 3 件。' },
+  { len: 14, grp: '作法一 排程＋LINE', name: 'LINE 推播怎麼建', scene: scLinePush,
+    cap: 'LINE 推播怎麼建：老師自己<b>建 LINE 頻道</b>，金鑰放本機私人檔；推播程式只推給本人，貼錯編號由格式檢查擋下。' },
+  { len: 14, grp: '作法一 排程＋LINE', name: '用 LINE 下指令', scene: scLineCmd,
+    cap: '進一步用 LINE 下指令：訊息先到<b>雲端收件站</b>，本機每 20 秒去領，用 4 個唯讀指令回覆。' },
+  { len: 14, grp: '作法二 範本', name: '歷史公文當範本', scene: scTemplate,
+    cap: '作法二：<b>先找歷史公文當範本</b>。複製去年的簽，用雲端的報價單填空；創號、陳核由老師自己按。' },
+  { len: 15, grp: '作法三 討論→記憶', name: '初期先討論習慣', scene: scDiscuss,
+    cap: '作法三：<b>建置初期先跟 AI 討論習慣</b>。像請假公文：批核寫「由職請公假」才要請假，「公告、存參」不用。' },
+  { len: 15, grp: '作法三 討論→記憶', name: '存進記憶照著做', scene: scMemory,
+    cap: '討論好的做法<b>存進記憶</b>，下次 AI 就照著做；發現不對再補一條，例如公告、存參不建行程。（記憶板，比喻）' },
+  { len: 14, grp: '作法四 工具分工', name: '連接器與瀏覽器', scene: scTools,
+    cap: '作法四：<b>工具分工、讀回核對</b>。連接器搬不動的舊檔改用瀏覽器；索引重建 1,112 筆，公開連結清到 0。' },
+  { len: 15, grp: '作法四 工具分工', name: '兩種瀏覽器', scene: scBrowsers,
+    cap: '瀏覽器有兩種：<b>Chrome 擴充</b>在你自己的 Chrome 裡做事；<b>桌面版內建瀏覽器</b>和 Chrome 分開，要在裡面登入一次。' },
+  { len: 14, grp: '作法四 工具分工', name: '不碰帳密', scene: scNoPassword,
+    cap: '怎麼不碰帳密？<b>老師先自己登入</b>，或讓瀏覽器記住密碼自己填；AI 只用登入後的畫面，過期就提醒你重登。' },
+  { len: 14, grp: '收束', name: 'AI 動手、人決定', scene: scFinale,
+    cap: '四種作法排在一起：<b>人先登入、人教習慣、人按送出</b>——AI 動手，人做決定。' },
+];
+
+
+// ===================== 時間軸（畫面只由 t 決定） =====================
+let acc = 0; SEGS.forEach((s) => { s.a = acc; acc += s.len; s.b = acc; });
+window.DURATION = acc;
+window.SEGS = SEGS.map(({ len, grp, name, cap, a, b }) => ({ len, grp, name, cap, a, b }));
+const stage = document.getElementById('stage'), capEl = document.getElementById('caption');
+const segIndex = (t) => { for (let i = 0; i < SEGS.length; i++) if (t < SEGS[i].b) return i; return SEGS.length - 1; };
+window.seek = async function (t) {
+  t = clamp(Number(t) || 0, 0, window.DURATION);
+  GT = t;
+  const i = segIndex(t), s = SEGS[i], u = t - s.a;
+  // 內容前 0.5 秒淡入、段尾 0.35 秒淡出；天空與山、草葉不淡出，轉場不閃白
+  const fade = Math.min(P(u, 0, 0.5), i === SEGS.length - 1 ? 1 : 1 - P(u, s.len - 0.35, s.len));
+  const r = s.scene(u), fo = f1(fade * 1000) / 1000;
+  const label = `${i + 1} / ${SEGS.length}・${s.grp}・${s.name}`;
+  let lw = 28; for (const ch of label) lw += ch.charCodeAt(0) > 255 ? 20 : 11;
+  stage.innerHTML = DEFS + backLayers() +
+    (r.back ? `<g opacity="${fo}">${r.back}</g>` : '') + midLayers() +
+    `<g opacity="${fo}">${r.content}</g>` + frontLayers() +
+    paper(1540 - lw, 842, lw, 40, PAL.cream, 999, 'shA', 1.2) + txt(1526, 870, label, { a: 'end', c: 'tb', s: 20, f: PAL.ink });
+  capEl.innerHTML = s.cap; // 字幕只來自本檔 SEGS（作者撰寫、只含 <b>）
+  return true;
+};
+window.ready = Promise.all([document.fonts ? document.fonts.ready.catch(() => null) : null]);
+
+// ===================== 播放器外殼（只呼叫 seek）=====================
+document.title = META.title;
+document.getElementById('title').textContent = META.title;
+document.getElementById('subtitle').textContent = META.subtitle;
+document.getElementById('note').textContent = META.note;
+stage.setAttribute('aria-label', META.ariaLabel);
+const playBtn = document.getElementById('play'), scrub = document.getElementById('scrub'), timeEl = document.getElementById('time');
+scrub.max = window.DURATION;
+const playerMarks = document.getElementById('seekMarks');
+SEGS.forEach((s, i) => { if (i > 0) { const d = document.createElement('i'); d.style.left = (s.a / window.DURATION * 100) + '%'; playerMarks.append(d); } });
+const playerEmbed = document.documentElement.classList.contains('embed');
+const playerUiGet = (key) => { if (playerEmbed) return false; try { return localStorage.getItem(key) === '1'; } catch { return false; } };
+const playerUiSet = (key, v) => { if (playerEmbed) return; try { localStorage.setItem(key, v ? '1' : '0'); } catch { /* 不可用時只留在記憶體 */ } };
+let playerSeekOpen = playerUiGet('anim.ui.seek');
+const playerToggle = document.getElementById('toggleSeek'), playerSeekRow = document.getElementById('seekrow');
+function playerApplyUi() {
+  playerSeekRow.hidden = !playerSeekOpen;
+  playerToggle.setAttribute('aria-expanded', String(playerSeekOpen));
+  playerToggle.textContent = playerSeekOpen ? '進度條 ▾' : '進度條 ▸';
+}
+playerToggle.onclick = () => { playerSeekOpen = !playerSeekOpen; playerUiSet('anim.ui.seek', playerSeekOpen); playerApplyUi(); };
+playerApplyUi();
+// ===== 標註工具（手寫筆跡＋文字；以段落為單位、只存在記憶體、不送網路）=====
+// 與 ptt_teach 研習頁同一套操作：畫筆、文字、5 色色票、收回上一筆、清除本段標註；「標註工具 ▸／▾」可收合（預設收起，鍵 anim.ui.ink）。
+// ?embed=1 完全不啟用（ptt_teach 自己有標註）。座標一律存 0–1 的相對位置，舞台縮放或長寬比改變時筆跡仍落在同一處。
+(() => {
+  if (document.documentElement.classList.contains('embed')) return;
+  const stageEl = document.getElementById('stage') || document.getElementById('c');
+  const ctl = document.querySelector('.controls') || document.getElementById('bar');
+  if (!stageEl || !ctl || typeof window.seek !== 'function') return;
+  const COLORS = ['#c96b4a', '#2f5d62', '#3b2a1e', '#d9a21b', '#5c7c52'];
+  const ends = typeof SEGS !== 'undefined' ? SEGS.map((s) => s.b) : TIMING.map((s) => s.end);
+  const segOf = (t) => { for (let i = 0; i < ends.length; i++) if (t < ends[i]) return i; return ends.length - 1; };
+  const uiGet = () => { try { return localStorage.getItem('anim.ui.ink') === '1'; } catch { return false; } };
+  const uiSet = (v) => { try { localStorage.setItem('anim.ui.ink', v ? '1' : '0'); } catch { /* 不可用時只留在記憶體 */ } };
+  const mk = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
+  const store = new Map(); // 段落索引 → [{k:'s',color,pts} | {k:'l',x,y,text,color}]（依畫下順序）
+  const items = (i) => { let a = store.get(i); if (!a) store.set(i, (a = [])); return a; };
+  let seg = 0, tool = null, penColor = COLORS[0], drawing = null, labelAt = null, open = uiGet();
+
+  // 標註層：有 .board 就掛在木框內（與 SVG 同尺寸）；沒有（rice 的 canvas）就掛在舞台父層並追蹤舞台矩形
+  const board = stageEl.closest('.board'), host = board || stageEl.parentElement;
+  if (!board) host.style.position = 'relative';
+  const layer = mk('div', 'annoLayer'), cv = mk('canvas'), labels = mk('div', 'annoLabels'), inp = mk('input', 'annoInput');
+  cv.setAttribute('aria-label', '標註區');
+  inp.type = 'text'; inp.maxLength = 60; inp.hidden = true; inp.placeholder = '輸入文字，按 Enter 放上；Esc 取消'; inp.setAttribute('aria-label', '文字標註');
+  layer.append(cv, labels, inp); host.append(layer);
+  const ctx = cv.getContext('2d');
+
+  // 工具列（控制列第三列）與切換鈕
+  const toggle = mk('button', '', '標註工具 ▸'), row = mk('div', 'annoRow');
+  toggle.id = 'toggleInk'; toggle.type = 'button'; toggle.setAttribute('aria-controls', 'annoTools'); toggle.setAttribute('aria-expanded', 'false');
+  row.id = 'annoTools'; row.hidden = true;
+  const penBtn = mk('button', '', '畫筆'), textBtn = mk('button', '', '文字'), sw = mk('span', 'annoSwatches'), undoBtn = mk('button', '', '收回上一筆'), clearBtn = mk('button', '', '清除本段標註');
+  for (const b of [penBtn, textBtn, undoBtn, clearBtn]) b.type = 'button';
+  penBtn.setAttribute('aria-pressed', 'false'); textBtn.setAttribute('aria-pressed', 'false');
+  const swBtns = COLORS.map((c, i) => {
+    const b = mk('button', 'annoSwatch'); b.type = 'button'; b.style.background = c; b.setAttribute('aria-label', `顏色 ${i + 1}`); b.setAttribute('aria-pressed', c === penColor ? 'true' : 'false');
+    b.onclick = () => { penColor = c; swBtns.forEach((x) => x.setAttribute('aria-pressed', x === b ? 'true' : 'false')); if (labelAt) { inp.style.color = c; inp.focus(); } else if (!tool) setTool('pen'); };
+    sw.append(b); return b;
+  });
+  row.append(penBtn, textBtn, sw, undoBtn, clearBtn);
+  const seekToggle = document.getElementById('toggleSeek');
+  if (seekToggle && seekToggle.parentNode === ctl) seekToggle.after(toggle); else ctl.append(toggle);
+  ctl.append(row);
+
+  function fit() {
+    if (!board) { layer.style.inset = 'auto'; Object.assign(layer.style, { left: stageEl.offsetLeft + 'px', top: stageEl.offsetTop + 'px', width: stageEl.offsetWidth + 'px', height: stageEl.offsetHeight + 'px' }); }
+    const w = layer.clientWidth, h = layer.clientHeight, d = window.devicePixelRatio || 1;
+    layer.style.setProperty('--u', (w / 1600) + 'px');
+    cv.width = Math.max(1, Math.round(w * d)); cv.height = Math.max(1, Math.round(h * d));
+    redraw();
+  }
+  function strokePath(s) {
+    const p = s.pts, W = cv.width, H = cv.height, d = W / (layer.clientWidth || W);
+    if (p.length < 4) return;
+    ctx.strokeStyle = s.color; ctx.lineWidth = Math.max(2 * d, 5 * W / 1600); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    ctx.beginPath(); ctx.moveTo(p[0] * W, p[1] * H);
+    for (let i = 2; i < p.length; i += 2) ctx.lineTo(p[i] * W, p[i + 1] * H);
+    ctx.stroke();
+  }
+  function redraw() {
+    ctx.clearRect(0, 0, cv.width, cv.height);
+    for (const it of items(seg)) if (it.k === 's') strokePath(it);
+    if (drawing && drawing.seg === seg) strokePath(drawing);
+  }
+  function renderLabels() {
+    labels.replaceChildren(...items(seg).filter((i) => i.k === 'l').map((l) => {
+      const d = mk('div', 'annoLabel', l.text);
+      d.style.left = (l.x * 100) + '%'; d.style.top = (l.y * 100) + '%'; d.style.color = l.color; d.style.borderColor = l.color;
+      return d;
+    }));
+  }
+  function setTool(t) {
+    tool = t;
+    penBtn.setAttribute('aria-pressed', t === 'pen' ? 'true' : 'false');
+    textBtn.setAttribute('aria-pressed', t === 'text' ? 'true' : 'false');
+    cv.classList.toggle('on', !!t); cv.classList.toggle('text-mode', t === 'text');
+    if (t !== 'text') closeInput();
+  }
+  function openInput(x, y) {
+    labelAt = { x, y, seg };
+    inp.value = ''; inp.style.left = (Math.min(x, 0.62) * 100) + '%'; inp.style.top = (Math.max(0.05, Math.min(y, 0.95)) * 100) + '%'; inp.style.color = penColor;
+    inp.hidden = false; requestAnimationFrame(() => inp.focus());
+  }
+  function closeInput() { inp.hidden = true; labelAt = null; }
+  function norm(e) {
+    const r = cv.getBoundingClientRect();
+    return [Math.round(Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)) * 10000) / 10000, Math.round(Math.max(0, Math.min(1, (e.clientY - r.top) / r.height)) * 10000) / 10000];
+  }
+  function endStroke() {
+    if (!drawing) return;
+    const s = drawing; drawing = null;
+    if (s.pts.length === 2) s.pts.push(s.pts[0] + 1 / 1600, s.pts[1] + 1 / 900); // 點一下也留下一個點
+    items(s.seg).push(s);
+    if (s.seg === seg) redraw();
+  }
+  cv.addEventListener('pointerdown', (e) => {
+    if (!tool) return;
+    e.preventDefault();
+    const [x, y] = norm(e);
+    if (tool === 'text') { openInput(x, y); return; }
+    cv.setPointerCapture(e.pointerId);
+    drawing = { k: 's', seg, color: penColor, pts: [x, y] };
+  });
+  cv.addEventListener('pointermove', (e) => {
+    if (!drawing) return;
+    const [x, y] = norm(e), p = drawing.pts, r = cv.getBoundingClientRect();
+    if (Math.hypot((x - p[p.length - 2]) * r.width, (y - p[p.length - 1]) * r.height) < 3 || p.length >= 800) return;
+    p.push(x, y); redraw();
+  });
+  cv.addEventListener('pointerup', endStroke);
+  cv.addEventListener('pointercancel', endStroke);
+  cv.addEventListener('click', (e) => e.stopPropagation()); // 全螢幕「點畫面播放／暫停」不被標註動作觸發
+  // 文字輸入：所有按鍵都不往上送，空白鍵、方向鍵、F 不會觸發播放器快捷鍵
+  inp.addEventListener('keydown', (e) => {
+    e.stopPropagation();
+    if (e.key === 'Enter' && !e.isComposing) {
+      e.preventDefault();
+      const text = inp.value.trim();
+      if (text && labelAt) { items(labelAt.seg).push({ k: 'l', x: labelAt.x, y: labelAt.y, text, color: penColor }); if (labelAt.seg === seg) renderLabels(); }
+      closeInput();
+    } else if (e.key === 'Escape') closeInput();
+  });
+  inp.addEventListener('keyup', (e) => e.stopPropagation());
+  inp.addEventListener('blur', (e) => { if (e.relatedTarget && row.contains(e.relatedTarget)) return; closeInput(); }); // 點色票／按鈕時保留輸入，點別處就取消
+  penBtn.onclick = () => setTool(tool === 'pen' ? null : 'pen');
+  textBtn.onclick = () => setTool(tool === 'text' ? null : 'text');
+  undoBtn.onclick = () => { if (items(seg).pop()) { redraw(); renderLabels(); } };
+  clearBtn.onclick = () => { if (items(seg).length && confirm('清除本段所有筆跡與文字標註？')) { items(seg).length = 0; redraw(); renderLabels(); } };
+  function applyUi() {
+    row.hidden = !open;
+    toggle.setAttribute('aria-expanded', String(open));
+    toggle.textContent = open ? '標註工具 ▾' : '標註工具 ▸';
+    if (!open) setTool(null);
+  }
+  toggle.onclick = () => { open = !open; uiSet(open); applyUi(); };
+  // 全螢幕下不放工具列；進入全螢幕時關閉畫筆，筆跡仍顯示（標註層在全螢幕區塊內）
+  document.addEventListener('fullscreenchange', () => { if (document.fullscreenElement) setTool(null); });
+  // 換段時顯示該段的標註：包住 seek，不改變 seek 的畫面與回傳值
+  const baseSeek = window.seek;
+  window.seek = async function (t) {
+    const r = await baseSeek.call(this, t);
+    const i = segOf(Number(t) || 0);
+    if (i !== seg) { seg = i; closeInput(); redraw(); renderLabels(); }
+    return r;
+  };
+  new ResizeObserver(fit).observe(board || stageEl);
+  applyUi(); fit();
+})();
+
+let cur = 0, playing = false, last = 0;
+const chap = document.getElementById('chapters');
+const btns = SEGS.map((s, i) => {
+  const li = document.createElement('li'), b = document.createElement('button');
+  b.type = 'button'; b.textContent = `${i + 1}・${s.name}`; b.onclick = () => { playerPause(); playerShow(s.a); };
+  li.append(b); chap.append(li); return b;
+});
+function playerShow(t) {
+  cur = clamp(t, 0, window.DURATION); scrub.value = cur;
+  timeEl.textContent = `${cur.toFixed(1)} / ${window.DURATION.toFixed(1)}`;
+  window.seek(cur);
+  const i = segIndex(cur); btns.forEach((b, j) => b.setAttribute('aria-current', j === i ? 'true' : 'false'));
+}
+function playerTick(now) { if (!playing) return; cur += (now - last) / 1000; last = now; if (cur >= window.DURATION) { cur = window.DURATION; playerPause(); } playerShow(cur); if (playing) requestAnimationFrame(playerTick); }
+function playerPlay() { if (cur >= window.DURATION - 0.05) cur = 0; playing = true; playBtn.textContent = '暫停'; last = performance.now(); requestAnimationFrame(playerTick); }
+function playerPause() { playing = false; playBtn.textContent = '播放'; }
+playBtn.onclick = () => (playing ? playerPause() : playerPlay());
+scrub.oninput = () => { playerPause(); playerShow(Number(scrub.value)); };
+document.getElementById('prev').onclick = () => { playerPause(); playerShow(SEGS[segIndex(cur - 0.6)].a); };
+document.getElementById('next').onclick = () => { playerPause(); const i = segIndex(cur) + 1; playerShow(i < SEGS.length ? SEGS[i].a : window.DURATION); };
+document.getElementById('fs').onclick = () => { const th = document.getElementById('theater'); document.fullscreenElement ? document.exitFullscreen() : th.requestFullscreen?.(); };
+addEventListener('keydown', (e) => {
+  if (document.documentElement.classList.contains('embed')) return;
+  if (e.target.closest('input,button')) return;
+  if (e.key === ' ') { e.preventDefault(); playing ? playerPause() : playerPlay(); }
+  else if (e.key === 'ArrowRight') document.getElementById('next').click();
+  else if (e.key === 'ArrowLeft') document.getElementById('prev').click();
+  else if (e.key === 'f' || e.key === 'F') document.getElementById('fs').click();
+});
+window.ready.then(() => playerShow(cur));
+// ptt_teach 契約 §3：被嵌入時才啟用 postMessage
+addEventListener('message', (e) => {
+  if (e.source !== window.parent || window.parent === window) return;
+  const m = e.data;
+  if (!m || m.ptt !== 1 || m.type !== 'seek' || typeof m.t !== 'number' || !Number.isFinite(m.t)) return;
+  window.seek(m.t);
+});
+if (window.parent !== window) window.ready.then(() => parent.postMessage({ ptt: 1, type: 'ready', duration: window.DURATION }, '*'));
+</script>
+</html>
