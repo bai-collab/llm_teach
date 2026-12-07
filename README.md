@@ -108,6 +108,15 @@
 - **教師研習（半天）**：單元一 → 單元二 → 單元三（講義 04 可只講 §3 Human Gate）。
 - **開發者工作坊**：單元二的講義 07 §6（Hooks）→ 單元三的講義 02 → 單元四全部。
 
+## 🎨 風格參考：SVG 動畫圖鑑 6 種畫風
+
+做教學動畫前可以先挑一種畫風。點圖片或風格名稱，看該風格的風格指令、完整提示詞、白天夜晚縮圖與可播放的代表場景。整理自 [SVG 動畫圖鑑](https://svg-scene-atlas.pages.dev/)（程式 MIT、圖像 CC BY 4.0），完整說明見 [references/svg-scene-atlas/](references/svg-scene-atlas/README.md)。
+
+<table>
+<tr><td width="33%" valign="top"><a href="references/svg-scene-atlas/README.md#剪紙層疊"><img src="references/svg-scene-atlas/thumbs/sc-42-day.jpg" alt="剪紙層疊：SC-42 猴麵包樹大道" width="100%"></a><br><b><a href="references/svg-scene-atlas/README.md#剪紙層疊">剪紙層疊</a></b><br><sub>多層紙板剪影加柔和投影，滑鼠移動有遠近視差<br>代表場景：SC-42 猴麵包樹大道</sub></td><td width="33%" valign="top"><a href="references/svg-scene-atlas/README.md#扁平插畫"><img src="references/svg-scene-atlas/thumbs/sc-04-day.jpg" alt="扁平插畫：SC-04 海港漁村" width="100%"></a><br><b><a href="references/svg-scene-atlas/README.md#扁平插畫">扁平插畫</a></b><br><sub>無描邊平塗色塊，兩到三階明暗，色彩明亮<br>代表場景：SC-04 海港漁村</sub></td><td width="33%" valign="top"><a href="references/svg-scene-atlas/README.md#水彩感"><img src="references/svg-scene-atlas/thumbs/sc-12-day.jpg" alt="水彩感：SC-12 塞納河畔秋日" width="100%"></a><br><b><a href="references/svg-scene-atlas/README.md#水彩感">水彩感</a></b><br><sub>暈染邊緣、紙紋與透明疊色<br>代表場景：SC-12 塞納河畔秋日</sub></td></tr>
+<tr><td width="33%" valign="top"><a href="references/svg-scene-atlas/README.md#線稿"><img src="references/svg-scene-atlas/thumbs/sc-01-day.jpg" alt="線稿：SC-01 台灣老街" width="100%"></a><br><b><a href="references/svg-scene-atlas/README.md#線稿">線稿</a></b><br><sub>統一粗細的墨線，大面積留白，少量點綴色<br>代表場景：SC-01 台灣老街</sub></td><td width="33%" valign="top"><a href="references/svg-scene-atlas/README.md#極簡幾何"><img src="references/svg-scene-atlas/thumbs/sc-08-day.jpg" alt="極簡幾何：SC-08 廟口夜市" width="100%"></a><br><b><a href="references/svg-scene-atlas/README.md#極簡幾何">極簡幾何</a></b><br><sub>只用圓、矩形、膠囊與三角形，以節奏取代細節<br>代表場景：SC-08 廟口夜市</sub></td><td width="33%" valign="top"><a href="references/svg-scene-atlas/README.md#3d-說明圖"><img src="references/svg-scene-atlas/thumbs/sc-37-day.jpg" alt="3D 說明圖：SC-37 吉薩金字塔群" width="100%"></a><br><b><a href="references/svg-scene-atlas/README.md#3d-說明圖">3D 說明圖</a></b><br><sub>教科書式斜投影立體圖解<br>代表場景：SC-37 吉薩金字塔群</sub></td></tr>
+</table>
+
 ## 🔎 快速查找：我要講…（依主題）
 
 | 我要講… | 看這篇 | 關鍵字 |
