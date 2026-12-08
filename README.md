@@ -9,8 +9,8 @@
 ## 🧭 課程地圖
 
 ```text
-[單元一] 認識 AI 協作｜所有老師｜約 20 分鐘
-  動畫：老師當導演 → 教師儀表板 → 闖關教材（2D＋3D）→ 用 AI 處理學校行政（剪紙風）→ 學校行政知識庫怎麼建（剪紙風）
+[單元一] 認識 AI 協作｜所有老師｜約 23 分鐘
+  動畫：老師當導演 → 教師儀表板 → 闖關教材（2D＋3D）→ 用 AI 處理學校行政（剪紙風）→ 學校行政知識庫怎麼建（剪紙風）→ 大膽用 AI，但先備份、寫交接單（剪紙風）
   │
   ▼
 [單元二] 為什麼要這樣管 AI｜觀念｜約 35 分鐘
@@ -42,6 +42,7 @@
 | 3 | [闖關教材製作](https://bai-collab.github.io/llm_teach/animations/quest-material/)：用 Claude Code 做出 2D＋3D 關卡 | 動畫 92 秒 |
 | 4 | [用 AI 處理學校行政](https://bai-collab.github.io/llm_teach/animations/admin-ai-papercut/)：五天 72 個對話整理出的四種作法 | 動畫 169 秒（剪紙風） |
 | 5 | [學校行政知識庫怎麼建](https://bai-collab.github.io/llm_teach/animations/school-admin-kb/)：從公文、舊資料、雲端三段整理經驗學到的六件事 | 動畫 149 秒（剪紙風） |
+| 6 | [大膽用 AI，但先備份、寫交接單](https://bai-collab.github.io/llm_teach/animations/ai-backup-handoff/)：沒有退路 vs 有退路的對照，加上交接單怎麼寫 | 動畫 150 秒（剪紙風） |
 
 **課堂提問**：你下一個單元，最想請 AI 扮演五種角色中的哪一種？為什麼？
 
@@ -149,6 +150,7 @@
 | **老師用 Claude Code 做闖關教材（2D＋3D）** | [闖關教材製作（網頁動畫）](https://bai-collab.github.io/llm_teach/animations/quest-material/)｜[原始檔](animations/quest-material/index.html) | 下指令、先出規格再核准、2D 關卡作答、three.js 地形與淹水情境、三道驗收 |
 | **老師用 AI 處理學校行政（公文、LINE、雲端整理）** | [用 AI 處理學校行政（剪紙風動畫）](https://bai-collab.github.io/llm_teach/animations/admin-ai-papercut/)｜[原始檔](animations/admin-ai-papercut/index.html) | 每小時排程查公文、有新公文才推 LINE、歷史公文當範本、初期討論習慣存記憶、Chrome 擴充與內建瀏覽器、不碰帳密 |
 | **學校行政知識庫怎麼建（扁平化、索引檔、讓 AI 找得到）** | [學校行政知識庫怎麼建（剪紙風動畫）](https://bai-collab.github.io/llm_teach/animations/school-admin-kb/)｜[原始檔](animations/school-admin-kb/index.html) | 為什麼要做、最多 4 層、一個正本、命名規則、索引檔欄位、公文進件流程、只搬不刪、權限與個資 |
+| **放手讓 AI 做行政，但先留退路（備份、交接單）** | [大膽用 AI，但先備份、寫交接單（剪紙風動畫）](https://bai-collab.github.io/llm_teach/animations/ai-backup-handoff/)｜[原始檔](animations/ai-backup-handoff/index.html) | 改之前先存一份、只搬不刪、先預覽再正式、做完要核對、交接單寫什麼、接手先核對、人交接也一樣 |
 | **為什麼同家族做的要給不同家族審（局部解）** | [為什麼要換家審查（3D 動畫）](https://bai-collab.github.io/llm_teach/animations/review-landscape/)｜[原始檔](animations/review-landscape/index.html) | 答案地形（比喻）、最佳解與局部解、同家族盲點相近、反例跳出局部解 |
 | **教師 AI 素養：四向度三層級、怎麼守住能動性** | [教師 AI 素養（2D 動畫）](https://bai-collab.github.io/llm_teach/animations/ai-literacy-teacher/)｜[原始檔](animations/ai-literacy-teacher/index.html) | 引導者／學習設計師／倫理守門人、人類能動性、知識能動性、慢 AI、過程導向評量 |
 | **學生 AI 素養：主導權、螺旋三層級、定問查留** | [學生 AI 素養（2D 動畫）](https://bai-collab.github.io/llm_teach/animations/ai-literacy-student/)｜[原始檔](animations/ai-literacy-student/index.html) | 學習方向、知識判斷、價值選擇、情境工程、虛假精熟、認知掙扎 |
@@ -168,6 +170,7 @@ llm_teach/
 │  ├─ quest-material/index.html      # 闖關教材製作（92 秒・8 段，2D＋three.js 3D）
 │  ├─ admin-ai-papercut/index.html   # 用 AI 處理學校行政（169 秒・12 段，剪紙風 2D）
 │  ├─ school-admin-kb/index.html     # 學校行政知識庫怎麼建（149 秒・11 段，剪紙風 2D）
+│  ├─ ai-backup-handoff/index.html   # 大膽用 AI，但先備份、寫交接單（150 秒・11 段，剪紙風 2D）
 │  ├─ review-landscape/index.html    # 為什麼要換家審查（100 秒・8 段，3D 答案地形）
 │  ├─ harness-tour/index.html        # 本工作區的 Harness（110 秒・10 段，2D）
 │  ├─ ai-literacy-teacher/index.html # 教師 AI 素養（120 秒・9 段，2D）
