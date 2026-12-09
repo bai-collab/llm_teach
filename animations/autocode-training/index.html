@@ -1,0 +1,1016 @@
+<!doctype html>
+<html lang="zh-Hant">
+<script>if(/[?&]embed=1\b/.test(location.search))document.documentElement.classList.add('embed')</script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>不用大模型，也能幫對話貼標籤？一個小分類器怎麼訓練</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=LXGW+WenKai+TC:wght@400;700&family=Noto+Sans+TC:wght@400;700&display=swap">
+<style>
+/* repo 轉教學動畫網頁｜通用骨架（黑板舞台）。新動畫只改「設定區」與「場景區」。 */
+:root{
+  --board:#23392f; --board-deep:#1a2b23; --frame:#6e4c31;
+  --chalk:#efe9d8; --chalk-dim:#a9b3a6;
+  --yellow:#f2c14e; --orange:#e8875b; --blue:#7fb6d9; --green:#8fd18a; --red:#e66a5c;
+  --font-chalk:"LXGW WenKai TC","Kaiti TC","DFKai-SB","BiauKai",serif;
+  --font-body:"Noto Sans TC","Microsoft JhengHei","PingFang TC",sans-serif;
+  color-scheme:dark;
+}
+html,body{background:var(--board-deep);color:var(--chalk)}
+body{margin:0;font-family:var(--font-body)}
+/* ===== 播放器版面公版（研習平台頁同一套規則）=====
+   1) 播放區 .player（標題列＋舞台＋字幕＋控制列）剛好佔一個視窗高；章節、延伸閱讀、出處在下方，往下捲才看到。
+   2) 舞台吃「扣掉標題列、字幕、控制列後的剩餘空間」：.stage-area 是容器查詢容器，.board 用 cqw／cqh 算出 16:9 最大尺寸並置中；
+      木框寬度只用 --bw 變數計入（SVG 本身維持 16:9），不得再用固定像素去扣高度。
+   3) 進度條列可收合（#toggleSeek），預設收起；收起時舞台自動變大。字幕至少預留兩行，段落切換時舞台不跳動。    4) 標註工具（手寫筆跡＋文字，.annoLayer 掛在 .board 內）：「標註工具 ▸／▾」（#toggleInk）收合一列工具列，預設收起；標註以段落為單位、只存在記憶體；?embed=1 不啟用。 */
+.wrap{max-width:1600px;margin:0 auto;padding-inline:16px;padding-bottom:28px;display:flex;flex-direction:column;gap:14px}
+.player{box-sizing:border-box;height:100vh;height:100dvh;padding-block:12px;display:flex;flex-direction:column;gap:10px;min-height:0}
+.player>header,.player>.controls{flex:none}
+.theater{flex:1 1 0;min-height:0;display:flex;flex-direction:column;gap:10px;align-items:center}
+.theater .caption{align-self:stretch;flex:none}
+.stage-area{flex:1 1 0;min-height:0;align-self:stretch;display:flex;align-items:center;justify-content:center;container-type:size}
+header{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:2px 16px}
+h1{font-family:var(--font-chalk);font-weight:700;font-size:clamp(1.3rem,2.6vw,1.9rem);margin:0}
+.sub{color:var(--chalk-dim);font-size:.95rem;margin:0}
+.board{--bw:14px;box-sizing:border-box;border:var(--bw) solid var(--frame);border-radius:6px;background:var(--board);box-shadow:inset 0 0 60px rgba(0,0,0,.45);flex:none;max-width:100%;
+  width:100%;width:min(100cqw, calc((100cqh - 2 * var(--bw)) * 16 / 9 + 2 * var(--bw)))}
+/* 全螢幕：theater 本身就是全螢幕元素，沿用同一套規則（舞台吃剩餘空間、字幕預留兩行；字幕字級與行高用 vh／vw） */
+.theater:fullscreen{background:var(--board-deep);gap:1.5vh;padding:2vh 2vw;box-sizing:border-box}
+.theater:fullscreen .caption{text-align:center;font-size:min(2.4vw,3.2vh);line-height:1.4;min-height:2.8em;max-width:100%}
+@media (max-width:640px){.board{--bw:8px}}
+/* 內嵌（?embed=1）：只留舞台與字幕，尺寸全用 vh，播放由外層 postMessage 控制（版面公版不套用） */
+html.embed body{padding:0;overflow:hidden}
+html.embed header,html.embed .controls,html.embed .chapters,html.embed .works,html.embed .note{display:none}
+html.embed .wrap{max-width:none;gap:0;padding:0}
+html.embed .player,html.embed .stage-area{display:contents}
+html.embed .stage-area{container-type:normal}
+html.embed .theater{flex:none;gap:1vh}
+html.embed .board{width:min(100%, calc(89vh * 16 / 9));border-width:1.4vh}
+html.embed .caption{font-size:2.6vh;line-height:1.4;min-height:3.8vh;text-align:center;padding:0 1vh;margin:0}
+.board svg{display:block;width:100%;height:auto;aspect-ratio:16/9}
+.caption{font-family:var(--font-chalk);text-align:center;font-size:clamp(1.05rem,2.2vw,1.45rem);line-height:1.5;min-height:3em;margin:0}
+.caption b{color:var(--yellow);font-weight:700}
+.controls{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px}
+#fs{margin-left:auto}
+button{font:inherit;font-size:.95rem;color:var(--chalk);background:transparent;border:1.5px solid var(--chalk-dim);border-radius:999px;padding:.4em 1em;cursor:pointer}
+button:hover{border-color:var(--yellow);color:var(--yellow)}
+button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid var(--yellow);outline-offset:2px}
+#play{min-width:5.5em;border-color:var(--yellow);color:var(--yellow)}
+#toggleSeek[aria-expanded="true"]{border-color:var(--yellow);color:var(--yellow)}
+/* 進度條列：獨佔 .controls 的第二列；黃色 6px 粗軌道畫在 #seekMarks（細線＝段落分界），上面疊透明的 range 與 16px 圓拇指 */
+.seekrow{display:flex;flex:1 0 100%;align-items:center;gap:12px}
+.seekrow[hidden]{display:none}
+#seekWrap{position:relative;flex:1 1 200px;min-width:120px;height:20px}
+#scrub{position:relative;z-index:1;-webkit-appearance:none;appearance:none;display:block;width:100%;height:20px;padding:0;margin:0;border:0;border-radius:0;background:transparent;cursor:pointer}
+#scrub::-webkit-slider-runnable-track{height:6px;background:transparent}
+#scrub::-moz-range-track{height:6px;border:0;background:transparent}
+#scrub::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;width:16px;height:16px;margin-top:-5px;border:2px solid var(--board-deep);border-radius:50%;background:var(--yellow)}
+#scrub::-moz-range-thumb{box-sizing:border-box;width:16px;height:16px;border:2px solid var(--board-deep);border-radius:50%;background:var(--yellow)}
+#seekMarks{position:absolute;left:8px;right:8px;top:7px;height:6px;border-radius:3px;overflow:hidden;background:var(--yellow);pointer-events:none}
+#seekMarks i{position:absolute;top:0;bottom:0;width:1px;background:var(--board-deep)}
+#time{flex:none;width:8.5em;text-align:right;font-variant-numeric:tabular-nums;color:var(--chalk-dim);font-size:.85rem}
+/* 標註工具（手寫筆跡＋文字）：標註層蓋在舞台上，平常 pointer-events:none，只有畫筆／文字啟用時才攔截；?embed=1 不建立 */
+.board{position:relative}
+.annoLayer{position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:2;--u:1px}
+.annoLayer canvas{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;background:none;border-radius:0;aspect-ratio:auto;box-shadow:none}
+.annoLayer canvas.on{pointer-events:auto;touch-action:none;cursor:crosshair}
+.annoLayer canvas.on.text-mode{cursor:text}
+.annoLabels{position:absolute;inset:0;pointer-events:none}
+.annoLabel{position:absolute;transform:translateY(-50%);font-family:var(--font-chalk,serif);font-size:calc(34 * var(--u));font-weight:700;line-height:1.25;padding:calc(4 * var(--u)) calc(14 * var(--u));background:rgba(26,43,35,.82);border:calc(2 * var(--u)) solid;border-radius:calc(10 * var(--u));white-space:pre-wrap;max-width:56%;word-break:break-word}
+.annoInput{position:absolute;transform:translateY(-50%);box-sizing:border-box;width:max(180px,32%);max-width:92%;font-family:var(--font-chalk,serif);font-size:max(16px,calc(30 * var(--u)));font-weight:700;pointer-events:auto;background:rgba(26,43,35,.95);border:2px dashed var(--yellow,#f2c14e);color:var(--chalk,#efe9d8)}
+.annoInput[hidden]{display:none}
+#toggleInk[aria-expanded="true"]{border-color:var(--yellow,#f2c14e);color:var(--yellow,#f2c14e)}
+/* 工具列：獨佔 .controls 的一整列 */
+.annoRow{display:flex;flex:1 0 100%;flex-wrap:wrap;align-items:center;gap:8px 10px}
+.annoRow[hidden]{display:none}
+.annoSwatches{display:inline-flex;align-items:center;gap:8px}
+.annoSwatch{width:26px;height:26px;border-radius:50%;padding:0;border:2px solid transparent}
+.annoSwatch[aria-pressed="true"]{border-color:#fff;outline:2px solid var(--board-deep,var(--bg,#1a2b23))}
+.annoRow button[aria-pressed="true"]:not(.annoSwatch){border-color:var(--yellow,#f2c14e);color:var(--board-deep,#1a2b23);background:var(--yellow,#f2c14e)}
+.chapters{display:flex;flex-wrap:wrap;gap:6px;padding:0;margin:0;list-style:none}
+.chapters button{font-size:.85rem;padding:.25em .8em;border-color:rgba(239,233,216,.25);color:var(--chalk-dim)}
+.chapters button[aria-current="true"]{border-color:var(--yellow);color:var(--yellow)}
+.note{color:var(--chalk-dim);font-size:.85rem;margin:0}
+.works h2{font-family:var(--font-chalk);font-size:1.15rem;margin:0 0 6px;color:var(--yellow)}
+.works ul{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:8px 16px}
+.works a{color:var(--chalk);text-underline-offset:3px}
+.works span{display:block;color:var(--chalk-dim);font-size:.85rem}
+.t-chalk{font-family:var(--font-chalk);fill:var(--chalk)}
+.t-body{font-family:var(--font-body);fill:var(--chalk)}
+</style>
+<style id="ac-skin">
+/* 剪紙層疊外觀：只覆寫顏色與框，不動播放器版面與行為 */
+:root{--board:#f4ebbe;--board-deep:#eadfbd;--frame:#c9ad7f;--chalk:#3b2a1e;--chalk-dim:#5a4636;--yellow:#c96b4a;--orange:#c96b4a;--blue:#2f5d62;--green:#2f5d62;--red:#c96b4a;color-scheme:light}
+html,body{background:#eadfbd;color:#3b2a1e}
+.board{box-shadow:0 0 0 2px #9c7d50,0 8px 22px rgba(42,18,8,.28)}
+.board::after{content:"";position:absolute;inset:0;pointer-events:none;box-shadow:inset 0 0 0 2px rgba(156,125,80,.55),inset 0 3px 16px rgba(42,18,8,.38)}
+.board svg.grain{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;aspect-ratio:auto}
+button{background:#fffaf0;border-color:#9c7d50}
+#scrub::-webkit-slider-thumb{border-color:#fffaf0}
+#scrub::-moz-range-thumb{border-color:#fffaf0}
+#seekMarks i{background:#fffaf0}
+.chapters button{border-color:rgba(156,125,80,.45)}
+.chapters button[aria-current="true"]{font-weight:700}
+.spec{background:#fffaf0;border-radius:6px;padding:14px 20px;box-shadow:0 3px 8px rgba(42,18,8,.15);color:#3b2a1e}
+.spec h2{font-family:var(--font-chalk);font-size:1.25rem;margin:0 0 8px;color:#2f5d62}
+.spec p{margin:.3em 0 .8em;font-size:.95rem;line-height:1.7}
+.spec ol{margin:0;padding-left:1.6em;font-size:.95rem;line-height:1.75}
+.spec ul{margin:.2em 0;padding-left:1.4em}
+.spec li{margin:.35em 0}
+.spec li.tie{background:#fbe3d6;border-left:6px solid #c96b4a;padding:6px 10px;border-radius:4px;margin-left:-8px}
+.spec .hot{color:#a8452a;text-decoration:underline;text-decoration-thickness:3px;text-underline-offset:3px}
+html.embed .spec{display:none}
+</style>
+
+<div class="wrap">
+  <section class="player" aria-label="動畫播放器">
+    <header>
+      <h1 id="title"></h1>
+      <p class="sub" id="subtitle"></p>
+    </header>
+    <div class="theater" id="theater">
+      <div class="stage-area"><div class="board"><svg id="stage" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid meet" role="img"></svg><svg class="grain" viewBox="0 0 1600 900" preserveAspectRatio="none" aria-hidden="true"><defs><filter id="acPaperF" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="2" seed="11" result="n"/><feColorMatrix in="n" type="matrix" values="0 0 0 0 1  0 0 0 0 .96  0 0 0 0 .88  0 0 0 -1.6 1.05"/></filter></defs><path d="M0 0H1600V900H0Z" filter="url(#acPaperF)" opacity=".13"/></svg></div></div>
+      <p class="caption" id="caption" aria-live="polite"></p>
+    </div>
+    <div class="controls">
+      <button id="prev" type="button">上一段</button>
+      <button id="play" type="button">播放</button>
+      <button id="next" type="button">下一段</button>
+      <button id="toggleSeek" type="button" aria-expanded="false" aria-controls="seekrow">進度條 ▸</button>
+      <button id="fs" type="button">全螢幕</button>
+      <div class="seekrow" id="seekrow" hidden>
+        <div id="seekWrap">
+          <input id="scrub" type="range" min="0" max="1" step="0.05" value="0" aria-label="時間軸">
+          <div id="seekMarks" aria-hidden="true"></div>
+        </div>
+        <span id="time"></span>
+      </div>
+    </div>
+  </section>
+  <ul class="chapters" id="chapters"></ul>
+  <section class="spec" aria-labelledby="spec-h">
+  <h2 id="spec-h">重做規格（給想照著重做的人或 AI）</h2>
+  <p class="spec-intro">這裡只有規則，沒有資料；研究資料不公開。合成資料與它的分折表之後另外提供；用不同程式語言重寫時，亂數打散的結果不會一樣，所以要以附上的分折表為準。</p>
+  <ol>
+    <li><b>資料。</b>共 2,602 個對話回合。每回合有三段文字：學生話、導師回覆、上一則導師回覆。上一則導師回覆是同一次作答裡前一回合（回合序號減 1）的導師回覆；第 1 回合沒有，給空字串。</li>
+    <li><b>分折單位。</b>以學生為單位分 5 折，同一位學生的回合只會在同一折。</li>
+    <li><b>分折方法。</b>先用固定種子 20261209 把學生次序打散（種子只影響回合數相同者的先後），再依回合數由大到小穩定排序，依序把每位學生放進目前回合數最少的折（一樣少取編號小的折）。</li>
+    <li><b>五折的回合數。</b>521、518、523、523、517。</li>
+    <li><b>文字先正規化。</b>NFKC（全形英數與部分全形標點會變成半形，例如全形逗號變成半形逗號）、英文字母轉小寫、連續空白折成一個、去掉頭尾空白；標點保留當字元。</li>
+    <li><b>特徵單位。</b>特徵是字元一、二、三字組；不跨段，每段文字各自建詞表。</li>
+    <li><b>TF-IDF。</b>tf 取 1＋ln(次數)；idf 取 ln((1＋N)/(1＋df))＋1，N 是訓練回合數、df 是出現該字組的訓練回合數。在訓練資料裡出現不到 2 個回合的字組去掉。詞表與 idf 只用當次的訓練資料建。</li>
+    <li><b>長度正規化。</b>每段各自做 L2 正規化（長度變成 1），再把各段串接。</li>
+    <li><b>三種輸入組合。</b>A 只有學生話；B 是導師回覆加學生話；C 是上一則導師回覆加學生話。</li>
+    <li><b>每個標籤一個模型。</b>每個標籤各訓練一個 L2 邏輯迴歸；截距不懲罰；不用類別權重。目標函數是 log-loss 總和加 0.5/C 乘權重平方和。</li>
+    <li><b>強度 C 的候選值。</b>字詞小模型是 0.1、1、10、100、1000；手寫特徵學權重的做法是 0.01、0.03、0.1、0.3、1、3、10、30。</li>
+    <li class="tie"><b>同分規則一：選 C。</b>內層協定：在訓練用的折裡，每次留一折當驗證、其餘折訓練，輪流做完；把各折的折外分數合併，選 log-loss 最小的 C，<b class="hot">同分取較小的 C</b>。</li>
+    <li class="tie"><b>同分規則二：選門檻。</b>在同一組折外分數上，找讓 F1 最大的切點，門檻取這個切點的分數與下一個（較低的）相異分數的中點；<b class="hot">F1 同分時取較高的門檻</b>。預測＝分數 ≥ 門檻。</li>
+    <li><b>重訓。</b>選好 C 與門檻後，用整個訓練折重新訓練，再預測沒看過的那一折。</li>
+    <li><b>評估。</b>每個外層折都用其餘四折訓練，輸出該折每一回合的折外預測；把五折的折外預測放在一起算（五折合併）。判定門檻事先訂好：κ ≥ 0.6 且 F1 ≥ 0.7。</li>
+    <li><b>導師碼的判定範圍。</b>2,602 筆回合裡有 1,902 筆導師回覆是逐字重複的文字（多半是固定提示），會把分數墊高；所以導師碼只用 AI 生成回覆那 688 筆判定。</li>
+    <li><b>最終模型。</b>11 個達標標籤中，AF-WHY 沿用鎖定的手寫權重與手寫規則門檻（不訓練）；其餘 10 個標籤用全部 2,602 回合，照同樣的 5 折選 C 與門檻，再用全部資料重訓。最終模型本身沒有另外評估。</li>
+    <li><b>11 個標籤各自的做法與輸入組合。</b>
+      <ul>
+        <li>AF-WHY：手寫權重（不訓練）。</li>
+        <li>AF-SCOPE：手寫特徵，權重用學的。</li>
+        <li>AF-CHL、AF-EVI、AF-NEXT、AF-REF：字詞小模型，組合 B。</li>
+        <li>P-EX-GEN、P-NONE：字詞小模型，組合 A。</li>
+        <li>D-COG-GEN、D-COG-TASK、P-JU-REA：字詞小模型，組合 C。</li>
+      </ul>
+    </li>
+    <li><b>收斂門檻。</b>每個標籤的梯度無窮範數 ≤ 1e-3；沒達到的用牛頓法精修。原版用 Gram 矩陣做特徵分解來求解，只是加速，和一般解法得到同一個解。</li>
+    <li><b>手寫特徵學權重的做法（AF-SCOPE）。</b>每個手寫特徵是 0 或 1，用訓練資料的平均與標準差做標準化。</li>
+    <li><b>導師碼的訓練資料。</b>導師碼的模型用全部來源的回覆訓練，只拿 AI 生成的回覆評分。</li>
+  </ol>
+</section>
+
+  <section class="works" aria-labelledby="works-h"><h2 id="works-h">延伸閱讀</h2><ul id="works"></ul></section>
+  <p class="note" id="note"></p>
+</div>
+
+<script>
+'use strict';
+// ===================== 設定區（段落與字幕由 timing.json 注入）=====================
+// 不用大模型，也能幫對話貼標籤？一個小分類器怎麼訓練（剪紙層疊風格場景檔：META＋s1…s12）
+// 段落、秒數、字幕只寫在 timing.json；畫面只由段內時間 u 決定。本檔的輔助名稱一律以 ac 開頭，避免與範本重名。
+const META = {
+  title: '不用大模型，也能幫對話貼標籤？一個小分類器怎麼訓練',
+  subtitle: '12 段・約 2 分 40 秒・可停在任一段解說；播放區下方有「重做規格」',
+  ariaLabel: '剪紙風教學動畫：先說明手上有 2,602 個對話回合、標籤來自另一個 AI 而不是人工；每回合有學生話、導師回覆與上一則導師回覆三段文字（例句為自編）；以學生為單位分成 5 折；把句子剪成一到三個字的字組並各段各剪各的；常見字組分量輕、少見的重；三種輸入組合；每個標籤一個邏輯迴歸與五個強度 C 候選；在訓練折裡輪流留一折選 C，同分取較小的 C；門檻取 F1 最大切點與下一個分數的中點，同分取較高的門檻；五折合併後 κ 至少 0.6 且 F1 至少 0.7 才算過；28 個標籤有 11 個過關；最後用全部回合重訓成最終模型，只當編碼建議，由人確認。',
+  note: '內容整理自一項師生對話自動編碼可行性比對的報告與程式（研究資料不公開）；畫面只由時間決定。畫面中的例句為自編、非研究資料；紙盒、紙人、剪刀、天平、切刀、紙柱、紙秤是比喻；第 3、5、7、8、9 段的疊高、分量、柱高與分數位置為示意。鍵盤：空白鍵播放／暫停，左右方向鍵切換段落，F 鍵全螢幕。',
+  works: [],
+};
+
+// ===================== 剪紙工具（紙張色票、不規則邊緣、分層投影）=====================
+const AC = { sky: '#f4ebbe', far: '#c3d2bf', mid: '#9bb5a4', near: '#d8cf92', kraft: '#c7bd78', brick: '#c96b4a', teal: '#2f5d62', cream: '#fffaf0', ink: '#3b2a1e', dim: '#6d5845', note1: '#f6e7a6', note2: '#f3d6c4', note3: '#cfe3dc', blank: '#efe6c4', gold: '#d9a441', blue: '#6f9bb0', rose: '#b4707f', skin: '#e9c49c' };
+const ACDEFS = `<defs>
+<linearGradient id="acSky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f1e3ad"/><stop offset=".55" stop-color="#f4ebbe"/><stop offset="1" stop-color="#f8f1d6"/></linearGradient>
+<filter id="acSh" x="-5%" y="-10%" width="110%" height="130%"><feDropShadow dx="0" dy="4" stdDeviation="4" flood-color="#2a1208" flood-opacity=".34"/></filter>
+<filter id="acShA" x="-30%" y="-30%" width="160%" height="170%"><feDropShadow dx="1.2" dy="2.5" stdDeviation="1.8" flood-color="#2a1208" flood-opacity=".38"/></filter>
+<filter id="acShFar" x="-5%" y="-10%" width="110%" height="130%"><feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#2a1208" flood-opacity=".14"/></filter>
+<filter id="acShMid" x="-5%" y="-10%" width="110%" height="130%"><feDropShadow dx="0" dy="3" stdDeviation="3.5" flood-color="#2a1208" flood-opacity=".24"/></filter>
+<filter id="acShNear" x="-10%" y="-10%" width="120%" height="130%"><feDropShadow dx="1" dy="6" stdDeviation="5" flood-color="#2a1208" flood-opacity=".42"/></filter>
+</defs>`;
+const acf = (n) => (Math.round(n * 10) / 10).toString();
+const acK = (u, a, d = 0.6) => ease(P(u, a, a + d));
+function acT(x, y, s, o = {}) {
+  const op = o.o ?? 1; if (op <= 0.001) return '';
+  const size = o.s || 28, a = o.a || 'start', fill = o.f || AC.ink, w = o.w ? 700 : 400, font = o.b ? 'var(--font-body)' : 'var(--font-chalk)';
+  return `<text x="${acf(x)}" y="${acf(y)}" style="font-family:${font}" font-size="${size}" font-weight="${w}" text-anchor="${a}" fill="${fill}" opacity="${Math.round(op * 1000) / 1000}"${o.r ? ` transform="rotate(${o.r} ${acf(x)} ${acf(y)})"` : ''}>${esc(s)}</text>`;
+}
+// 圓角矩形路徑
+function acRR(x, y, w, h, r = 10) {
+  return `M${acf(x + r)} ${acf(y)}H${acf(x + w - r)}A${r} ${r} 0 0 1 ${acf(x + w)} ${acf(y + r)}V${acf(y + h - r)}A${r} ${r} 0 0 1 ${acf(x + w - r)} ${acf(y + h)}H${acf(x + r)}A${r} ${r} 0 0 1 ${acf(x)} ${acf(y + h - r)}V${acf(y + r)}A${r} ${r} 0 0 1 ${acf(x + r)} ${acf(y)}Z`;
+}
+// 不規則邊緣的紙片（固定種子抖動）
+function acJag(x, y, w, h, seed, amp = 2, step = 32) {
+  const r = rng(seed), pts = [];
+  const edge = (x0, y0, x1, y1, nx, ny) => {
+    const n = Math.max(1, Math.round(Math.hypot(x1 - x0, y1 - y0) / step));
+    for (let i = 0; i < n; i++) { const t = i / n, j = (r() - 0.5) * 2 * amp; pts.push([x0 + (x1 - x0) * t + nx * j, y0 + (y1 - y0) * t + ny * j]); }
+  };
+  edge(x, y, x + w, y, 0, 1); edge(x + w, y, x + w, y + h, 1, 0); edge(x + w, y + h, x, y + h, 0, 1); edge(x, y + h, x, y, 1, 0);
+  return 'M' + pts.map((p) => acf(p[0]) + ' ' + acf(p[1])).join('L') + 'Z';
+}
+function acPaper(x, y, w, h, fill, seed = 1, f = 'acSh', amp = 2) { return `<path d="${acJag(x, y, w, h, seed, amp)}" fill="${fill}"${f ? ` filter="url(#${f})"` : ''}/>`; }
+function acTape(cx, y, rot = -4) { return `<path d="${acJag(cx - 40, y - 13, 80, 26, 900 + Math.round(cx), 1.5)}" fill="#efe1a8" opacity=".85" transform="rotate(${rot} ${acf(cx)} ${acf(y)})"/>`; }
+function acPin(cx, cy, col = AC.brick) { return `<circle cx="${cx}" cy="${cy}" r="11" fill="${col}" filter="url(#acShA)"/><circle cx="${cx - 3.5}" cy="${cy - 3.5}" r="3.5" fill="${AC.cream}" opacity=".75"/>`; }
+// 紙卡：o={fill,seed,rot,op,dy,dx,tape,pin,f}
+function acCard(x, y, w, h, o = {}, inner = '') {
+  const op = o.op ?? 1; if (op <= 0.001) return '';
+  const cx = x + w / 2, cy = y + h / 2;
+  return `<g opacity="${Math.round(op * 1000) / 1000}" transform="translate(${acf(o.dx || 0)} ${acf(o.dy || 0)}) rotate(${acf(o.rot || 0)} ${acf(cx)} ${acf(cy)})">` +
+    acPaper(x, y, w, h, o.fill || AC.cream, o.seed || 1, o.f ?? 'acSh') + inner + (o.tape ? acTape(cx, y) : '') + (o.pin ? acPin(cx, y + 16) : '') + '</g>';
+}
+// 圓片、小圓章
+function acDisc(cx, cy, r, fill, op = 1, f = 'acShA') { return op <= 0.001 ? '' : `<circle cx="${acf(cx)}" cy="${acf(cy)}" r="${r}" fill="${fill}" opacity="${Math.round(op * 1000) / 1000}"${f ? ` filter="url(#${f})"` : ''}/>`; }
+function acLine(d, col = AC.dim, w = 4, op = 1, dash = '') { return `<path d="${d}" fill="none" stroke="${col}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" opacity="${op}"${dash ? ` stroke-dasharray="${dash}"` : ''}/>`; }
+// 右上角標示（示意／自編）
+function acCorner(label, op) {
+  if (op <= 0.001) return '';
+  const w = [...label].length * 25 + 44;
+  return `<g opacity="${Math.round(op * 1000) / 1000}">${acPaper(1540 - w, 54, w, 50, AC.brick, 77, 'acShA', 1.5)}${acT(1540 - w / 2, 89, label, { a: 'middle', s: 24, w: 1, f: AC.cream, b: 1 })}</g>`;
+}
+// 左上小標＋大標（大標底下墊奶白紙條）
+function acHead(u, kicker, title) {
+  const o = acK(u, 0, 0.5); let w = 48; for (const ch of title) w += ch.charCodeAt(0) > 255 ? 54 : 30;
+  return `<g opacity="${Math.round(o * 1000) / 1000}">${acPaper(62, 104, w, 66, AC.cream, 31, 'acSh', 2.5)}${acT(80, 86, kicker, { b: 1, s: 28, f: AC.teal, w: 1 })}${acT(84, 156, title, { s: 54, w: 1 })}</g>`;
+}
+// 山脊線（平滑曲線，固定種子）
+function acRidge(baseY, amp, seed, fill, f, step = 110) {
+  const r = rng(seed), pts = [];
+  for (let x = -300; x <= 1900; x += step) pts.push([x, baseY - amp * (0.35 + 0.65 * r())]);
+  let d = `M-300 940L${pts[0][0]} ${acf(pts[0][1])}`;
+  for (let i = 0; i < pts.length - 1; i++) { const m = [(pts[i][0] + pts[i + 1][0]) / 2, (pts[i][1] + pts[i + 1][1]) / 2]; d += `Q${pts[i][0]} ${acf(pts[i][1])} ${acf(m[0])} ${acf(m[1])}`; }
+  d += `L1900 ${acf(pts.at(-1)[1])}L1900 940Z`;
+  return `<path d="${d}" fill="${fill}" filter="url(#${f})"/>`;
+}
+// 背景三層：遠層位移小、中層較大、近層最大（進場由右往左滑入、出場再往左滑一點；位移只由 u 算出）
+function acBg(u, n) {
+  const len = SEGS[n - 1].len;
+  const e = ease(P(u, 0, 1.1)), x2 = ease(P(u, len - 0.7, len));
+  const dx = (D) => acf((1 - e) * D - x2 * D * 0.5);
+  const sx = 1060 + (n % 4) * 90;
+  return `<path d="M0 0H1600V900H0Z" fill="url(#acSky)"/>` +
+    `<g transform="translate(${dx(30)} 0)"><circle cx="${sx}" cy="150" r="62" fill="${AC.cream}" opacity=".85"/>${acRidge(600, 170, 10 + n, AC.far, 'acShFar')}</g>` +
+    `<g transform="translate(${dx(80)} 0)">${acRidge(730, 110, 30 + n, AC.mid, 'acShMid')}</g>` +
+    `<g transform="translate(${dx(170)} 0)">${acRidge(892, 30, 50 + n, AC.near, 'acShNear', 150)}</g>`;
+}
+function acScene(u, n, kicker, title, body, corner) {
+  return ACDEFS + acBg(u, n) + body + acHead(u, kicker, title) + (corner ? acCorner(corner, acK(u, 0.6, 0.5)) : '');
+}
+const ACSELF = '例句為自編，非研究資料';
+// 一張貼好標題的紙條（paper strip）：x,y,w,h、底色、標題、內文行
+function acSlip(x, y, w, h, o, head, lines, hs = 32, ls = 32) {
+  let inner = '';
+  if (head) inner += acT(x + w / 2, y + hs + 22, head, { a: 'middle', s: hs, w: 1, f: o.hf || AC.teal });
+  (lines || []).forEach((l, i) => { inner += acT(x + w / 2, y + hs + 22 + 56 + i * (ls + 16), l, { a: 'middle', s: ls }); });
+  return acCard(x, y, w, h, o, inner);
+}
+
+// ===================== 第 1 段：一疊對話要貼標籤（F1、F2）=====================
+function s1(u) {
+  let g = '';
+  const st = acK(u, 0.2, 0.9), nS = 14, sx = 250, sw = 480, base = 770;
+  let stack = '', stk = '';
+  const stY = [], stX = [];
+  for (let i = 0; i < nS; i++) {
+    const y = base - (i + 1) * 26, jx = ((i * 37) % 7 - 3) * 5;
+    stY.push(y); stX.push(sx + jx);
+    stack += acPaper(sx + jx, y, sw, 44, i % 2 ? AC.note1 : AC.cream, 100 + i, '', 1.5) + acLine(`M${sx + jx + 24} ${y + 32}H${sx + jx + 220}`, AC.dim, 4, 0.35);
+  }
+  g += `<g opacity="${st.toFixed(3)}" transform="translate(${acf((1 - st) * -150)} 0)"><g filter="url(#acShNear)">${stack}</g></g>`;
+  // 標籤貼紙一卷（中景）
+  const rk = acK(u, 1.8, 0.8);
+  g += `<g opacity="${rk.toFixed(3)}" transform="translate(0 ${acf((1 - rk) * 50)})">${acDisc(930, 690, 70, AC.cream, 1, 'acShMid')}${acDisc(930, 690, 26, AC.teal, 1, '')}<circle cx="930" cy="690" r="48" fill="none" stroke="${AC.dim}" stroke-width="3" opacity=".5"/>${acT(930, 806, '標籤', { a: 'middle', s: 30, w: 1, f: AC.teal })}</g>`;
+  // 貼紙飛到紙條上
+  const cols = [AC.teal, AC.brick, AC.gold];
+  let stickers = '';
+  for (let j = 0; j < nS; j++) {
+    const i = nS - 1 - j, s0 = j < 6 ? 2.8 + j * 0.75 : 7.5 + (j - 6) * 0.1, p = ease(P(u, s0, s0 + 0.6));
+    if (p <= 0) continue;
+    const tx = stX[i] + sw - 56, ty = stY[i] + 22, x = lerp(930, tx, p) - 35, y = lerp(690, ty, p) - Math.sin(Math.PI * p) * 90 - 10 * (1 - p);
+    stickers += `<path d="${acRR(x, y, 70, 20, 6)}" fill="${cols[j % 3]}" ${p >= 1 ? '' : 'filter="url(#acShA)"'}/>`;
+  }
+  g += stickers;
+  // 「2,602 回合」吊牌
+  const tg = acK(u, 1.0, 0.7);
+  g += acLine(`M510 ${acf(316 + (1 - tg) * -40)}V${acf(stY[nS - 1] + 2)}`, AC.dim, 3, tg) +
+    acCard(330, 232, 360, 84, { fill: AC.note2, seed: 301, op: tg, dy: (1 - tg) * -60, rot: -1.5, tape: true }, acT(510, 290, '2,602 回合', { a: 'middle', s: 42, w: 1 }));
+  // 標籤來源小紙牌
+  const cd = acK(u, 7.8, 0.8);
+  g += acCard(1010, 250, 490, 250, { fill: AC.cream, seed: 302, op: cd, dy: (1 - cd) * 50, rot: 1, pin: true }, acT(1040, 322, '標籤來源：', { s: 34, w: 1, f: AC.teal }) + acT(1040, 380, '另一個 AI 依編碼手冊編的，', { s: 30 }) + acT(1040, 440, '不是人工標準', { s: 38, w: 1, f: AC.brick }) + (u > 9 ? acLine(`M1040 456H${acf(lerp(1040, 1040 + 38 * 6, acK(u, 9, 0.7)))}`, AC.brick, 5) : ''));
+  return acScene(u, 1, '資料', '一疊對話要貼標籤', g);
+}
+
+// ===================== 第 2 段：一回合有三張紙條（F1）=====================
+function s2(u) {
+  let g = '';
+  const cols = [
+    { x: 85, fill: AC.note2, h: '上一則導師回覆', l: ['請先比一比桌上', '這兩張紙卡。'], rot: -1.2 },
+    { x: 575, fill: AC.note1, h: '學生話', l: ['我覺得分母變大，', '分數會變小。'], rot: 0.8 },
+    { x: 1065, fill: AC.note3, h: '導師回覆', l: ['你怎麼知道的？', '可以舉一個例子嗎？'], rot: -0.6 },
+  ];
+  cols.forEach((c, i) => {
+    const k = acK(u, 0.9 + i * 1.3, 0.7);
+    g += acSlip(c.x, 235, 450, 270, { fill: c.fill, seed: 200 + i, op: k, dy: (1 - k) * -70, rot: c.rot, tape: true }, c.h, c.l, 34, 34);
+  });
+  // 第 1 回合：上一則是空白虛線框
+  const k2 = acK(u, 6.2, 0.8), dy = (1 - k2) * 70;
+  g += acCard(70, 640, 210, 72, { fill: AC.brick, seed: 210, op: k2, dy, rot: -1 }, acT(175, 690, '第 1 回合', { a: 'middle', s: 36, w: 1, f: AC.cream }));
+  g += `<g opacity="${k2.toFixed(3)}" transform="translate(0 ${acf(dy)})"><path d="${acRR(330, 615, 360, 180, 14)}" fill="${AC.blank}" fill-opacity=".55" stroke="${AC.dim}" stroke-width="4" stroke-dasharray="14 10"/>${acT(510, 675, '上一則導師回覆', { a: 'middle', s: 30, w: 1, f: AC.dim })}${acT(510, 735, '（空白）', { a: 'middle', s: 30, f: AC.dim })}</g>`;
+  g += acSlip(740, 615, 360, 180, { fill: AC.note1, seed: 211, op: k2, dy, rot: 0.6 }, '學生話', [], 32);
+  g += acSlip(1150, 615, 360, 180, { fill: AC.note3, seed: 212, op: k2, dy, rot: -0.6 }, '導師回覆', [], 32);
+  return acScene(u, 2, '資料', '一回合有三張紙條', g, ACSELF);
+}
+
+// ===================== 第 3 段：同一位學生放同一疊（F3、F4、F5）=====================
+const AC3_COUNTS = [9, 8, 7, 6, 5, 5, 4, 3, 2, 1];
+const AC3_TO = (() => { const sm = [0, 0, 0, 0, 0], o = []; AC3_COUNTS.forEach((n) => { let b = 0; for (let k = 1; k < 5; k++) if (sm[k] < sm[b]) b = k; o.push(b); sm[b] += n; }); return o; })();
+const AC3_COL = ['#c96b4a', '#2f5d62', '#d9a441', '#6f9bb0', '#b4707f'];
+const AC3_NUM = [521, 518, 523, 523, 517];
+function acPerson(x, y, n, col, op) {
+  if (op <= 0.001) return '';
+  let st = '';
+  for (let i = 0; i < Math.ceil(n); i++) { const frac = Math.min(1, n - i); st += `<path d="${acRR(x + 18, y - 34 - (i + 1) * 7, 44, 6.5, 2)}" fill="${i % 2 ? AC.note1 : AC.cream}" opacity="${frac.toFixed(2)}"/>`; }
+  return `<g opacity="${Math.round(op * 1000) / 1000}" filter="url(#acShA)"><path d="M${x - 22} ${y}L${x - 14} ${y - 72}H${x + 14}L${x + 22} ${y}Z" fill="${col}"/><circle cx="${x}" cy="${y - 90}" r="17" fill="${AC.skin}"/>${st}</g>`;
+}
+function s3(u) {
+  let g = '';
+  const B = (j) => ({ cx: 250 + j * 275, s: 0.72 + 0.09 * j, base: 600 + j * 38 });
+  const tS = (i) => 1.3 + i * 0.85, arr = (i) => tS(i) + 0.7;
+  const tot = [0, 0, 0, 0, 0];
+  AC3_COUNTS.forEach((n, i) => { tot[AC3_TO[i]] += n * acK(u, arr(i) + 0.15, 0.4); });
+  const bk = acK(u, 0.3, 0.9);
+  for (let j = 0; j < 5; j++) { // 由遠到近
+    const b = B(j), W = 200 * b.s, H = 110 * b.s, top = b.base - H, sh = j < 2 ? 'acShFar' : j < 4 ? 'acShMid' : 'acShNear';
+    const sh2 = tot[j] * 8 * b.s, x = b.cx - W / 2;
+    const done = acK(u, 10.6 + j * 0.15, 0.4);
+    g += `<g opacity="${bk.toFixed(3)}" transform="translate(0 ${acf((1 - bk) * (30 + j * 14))})">` +
+      (sh2 > 1 ? `<path d="${acRR(x + 12, top - sh2, W - 24, sh2 + 14, 3)}" fill="${AC.cream}" stroke="${AC.dim}" stroke-width="2"/>` + acLine(`M${acf(x + 22)} ${acf(top - sh2 / 2)}H${acf(x + W - 22)}`, AC.dim, 3, 0.3) : '') +
+      acPaper(x, top, W, H, AC.kraft, 400 + j, sh, 2) + `<path d="${acRR(x - 6, top - 8, W + 12, 14, 5)}" fill="#b2a860"/>` +
+      acT(b.cx, top + 32, `折 ${j + 1}`, { a: 'middle', s: 24, w: 1, f: AC.ink, o: 1 }) +
+      acT(b.cx, top + H - 14, String(AC3_NUM[j]), { a: 'middle', s: 34, w: 1, f: AC.brick, o: done }) + '</g>';
+  }
+  // 紙人排隊、輪流走向目前最少的那一疊
+  AC3_COUNTS.forEach((n, i) => {
+    const qx = 120 + i * 105, qy = 400, b = B(AC3_TO[i]), tx = b.cx, ty = b.base - 110 * b.s - 20;
+    const p = ease(P(u, tS(i), tS(i) + 0.7)), x = lerp(qx, tx, p), y = lerp(qy, ty, p) - Math.abs(Math.sin(p * Math.PI * 3)) * 10;
+    const op = acK(u, 0.6 + i * 0.08, 0.4) * (1 - acK(u, arr(i) + 0.35, 0.4));
+    const shown = n * (1 - acK(u, arr(i) + 0.1, 0.3));
+    g += acPerson(x, y, shown, AC3_COL[i % 5], op);
+  });
+  g += acT(90, 252, '排隊：回合數多的在前', { s: 26, w: 1, f: AC.teal, o: acK(u, 0.8, 0.5) * (1 - acK(u, 10.2, 0.4)) });
+  g += acT(1100, 252, '放進目前最少的那一疊', { s: 26, w: 1, f: AC.teal, o: acK(u, 2.0, 0.5) * (1 - acK(u, 10.2, 0.4)) });
+  const cd = acK(u, 11.4, 0.7);
+  g += acCard(90, 782, 640, 58, { fill: AC.cream, seed: 330, op: cd, dy: (1 - cd) * 40, rot: -0.5 }, acT(410, 822, '同一位學生的回合只會在同一疊', { a: 'middle', s: 30, w: 1 }));
+  return acScene(u, 3, '資料', '同一位學生放同一疊', g, '紙人與疊高為示意');
+}
+
+// ===================== 第 4 段：把句子剪成小紙片（F7、F8）=====================
+function acScissors(x, y, open, op) {
+  if (op <= 0.001) return '';
+  return `<g opacity="${op}" transform="translate(${acf(x)} ${acf(y)}) rotate(-90)" filter="url(#acShA)"><g transform="rotate(${acf(-open)})"><path d="M-6 0L78 -6L78 4L-6 8Z" fill="#a9a08f"/><circle cx="-34" cy="-14" r="17" fill="none" stroke="${AC.brick}" stroke-width="8"/></g><g transform="rotate(${acf(open)})"><path d="M-6 0L78 6L78 -4L-6 -8Z" fill="#c9c0ae"/><circle cx="-34" cy="14" r="17" fill="none" stroke="${AC.brick}" stroke-width="8"/></g><circle r="6" fill="${AC.ink}"/></g>`;
+}
+function s4(u) {
+  let g = '';
+  const chars = [...'我覺得分母變大，'], cw = 76, x0 = 300, cx = (i) => x0 + i * cw + cw / 2;
+  const k0 = acK(u, 0.4, 0.7), cut = P(u, 1.8, 3.6), sxp = lerp(x0, x0 + 8 * cw, cut);
+  // 學生話紙條
+  const gone = acK(u, 3.7, 0.5);
+  g += acCard(x0 - 12, 215, 8 * cw + 24, 72, { fill: AC.note1, seed: 410, op: k0 * (1 - gone), dy: (1 - k0) * -50, rot: 0 }, chars.map((c, i) => acT(cx(i), 267, c, { a: 'middle', s: 42, w: 1, o: 1 - gone })).join(''));
+  g += acT(90, 262, '學生話', { s: 30, w: 1, f: AC.teal, o: k0 * (1 - gone) });
+  // 剪線與剪刀
+  for (let j = 0; j <= 8; j++) { const lx = x0 + j * cw, o = sxp >= lx ? 1 : 0; if (o) g += acLine(`M${lx} 212V290`, AC.brick, 3, 0.8 * (1 - gone), '8 6'); }
+  g += acScissors(sxp, 356, 8 + 8 * Math.sin(u * 18), cut > 0 ? 1 - acK(u, 3.7, 0.5) : 0);
+  // 正規化小卡
+  const nk = acK(u, 0.9, 0.8);
+  g += acCard(1030, 215, 500, 228, { fill: AC.cream, seed: 411, op: nk, dy: (1 - nk) * 50, rot: 0.8, pin: true },
+    acT(1056, 282, '整理文字：正規化三步', { s: 28, w: 1, f: AC.teal }) + acT(1056, 322, '1　全形半形統一（NFKC）', { s: 26 }) + acT(1092, 352, '例：，→ ,', { s: 22, f: AC.brick, w: 1 }) + acT(1056, 388, '2　英文字母轉小寫', { s: 26 }) + acT(1056, 424, '3　連續空白折成一個，去掉頭尾空白', { s: 24 }));
+  // 三排小紙片
+  const rows = [{ n: 1, y: 360, w: 60, pitch: 66, fill: AC.note1, lab: '一字' }, { n: 2, y: 452, w: 84, pitch: 92, fill: AC.note2, lab: '二字' }, { n: 3, y: 544, w: 112, pitch: 120, fill: AC.note3, lab: '三字' }];
+  const rcx = (R, j) => 240 + j * R.pitch + R.w / 2;
+  rows.forEach((R, r) => {
+    const cnt = 9 - R.n, lk = acK(u, 3.4 + r * 0.9, 0.5);
+    g += acCard(90, R.y + 6, 130, 54, { fill: AC.cream, seed: 420 + r, op: lk, dy: (1 - lk) * 30 }, acT(155, R.y + 46, R.lab, { a: 'middle', s: 30, w: 1, f: AC.teal }));
+    for (let j = 0; j < cnt; j++) {
+      const ctr = rcx(R, j), t0 = 3.8 + r * 0.9 + j * 0.12, p = ease(P(u, t0, t0 + 0.7)), op = P(u, t0, t0 + 0.2);
+      if (op <= 0) continue;
+      const x = ctr + Math.sin(p * Math.PI * 2 + j) * 14 * (1 - p), y = lerp(251, R.y + 33, p);
+      const s = chars.slice(j, j + R.n).join('').replace('，', ','); // 字組在正規化（NFKC）之後才剪，全形逗號已變半形
+      g += acCard(x - R.w / 2, y - 33, R.w, 66, { fill: R.fill, seed: 430 + r * 10 + j, op, f: 'acShA', rot: (1 - p) * ((j % 2) ? 6 : -6) }, acT(x, y + 11, s, { a: 'middle', s: 32, w: 1 }));
+    }
+  });
+  // 標點也留著
+  const pk = acK(u, 8.2, 0.6);
+  if (pk > 0) {
+    rows.forEach((R, r) => { const j = 8 - R.n, ctr = rcx(R, j); g += `<path d="${acRR(ctr - 4 - R.w / 2, R.y - 4, R.w + 8, 74, 10)}" fill="none" stroke="${AC.brick}" stroke-width="5" opacity="${pk.toFixed(3)}"/>`; });
+    g += acCard(300, 636, 330, 56, { fill: AC.cream, seed: 440, op: pk, dy: (1 - pk) * 30 }, acT(465, 675, '標點也留著當字元', { a: 'middle', s: 28, w: 1, f: AC.brick }));
+  }
+  // 隔板與導師回覆（不跨段）
+  const dk = acK(u, 9.2, 0.8);
+  g += acCard(925, 300, 100, 46, { fill: AC.brick, seed: 450, op: dk, dy: (1 - dk) * -40 }, acT(975, 333, '不跨段', { a: 'middle', s: 24, w: 1, f: AC.cream, b: 1 }));
+  if (dk > 0.001) g += `<g opacity="${dk.toFixed(3)}" transform="translate(0 ${acf((1 - dk) * 40)})">${acPaper(962, 350, 26, 290, AC.mid, 451, 'acShMid', 1.5)}</g>`;
+  const rk = acK(u, 10.0, 0.8);
+  g += acCard(1060, 460, 200, 54, { fill: AC.note3, seed: 452, op: rk, dy: (1 - rk) * 40 }, acT(1160, 498, '導師回覆', { a: 'middle', s: 30, w: 1, f: AC.teal }));
+  [[5, 60], [4, 96], [3, 134]].forEach(([n, w], r) => {
+    for (let j = 0; j < n; j++) {
+      const k = acK(u, 10.3 + r * 0.3 + j * 0.06, 0.4);
+      g += acCard(1060 + j * (w + 10), 535 + r * 78, w, 62, { fill: AC.note3, seed: 460 + r * 10 + j, op: k, dy: (1 - k) * 24, f: 'acShA' }, '');
+    }
+  });
+  const ek = acK(u, 11.6, 0.7);
+  g += acCard(240, 712, 700, 60, { fill: AC.cream, seed: 470, op: ek, dy: (1 - ek) * 30, rot: -0.4 }, acT(590, 752, '每段文字各自剪、各自建詞表', { a: 'middle', s: 30, w: 1 }));
+  return acScene(u, 4, '特徵', '把句子剪成小紙片', g, ACSELF);
+}
+
+// ===================== 第 5 段：常見的字分量輕（F9、F10）=====================
+function s5(u) {
+  let g = '';
+  const bk = acK(u, 0.3, 0.9), ndl = -55 * (acK(u, 1.9, 0.5) - acK(u, 3.7, 0.4)) + 50 * (acK(u, 4.9, 0.5) - acK(u, 6.4, 0.4));
+  // 紙秤
+  g += `<g opacity="${bk.toFixed(3)}" transform="translate(${acf((1 - bk) * -60)} 0)">` +
+    acPaper(350, 470, 140, 280, AC.kraft, 510, 'acShMid', 2) + acPaper(260, 740, 320, 36, AC.brick, 511, 'acShNear', 2) +
+    `<path d="M290 470A130 130 0 0 1 550 470Z" fill="${AC.cream}" stroke="${AC.ink}" stroke-width="3" filter="url(#acShMid)"/>`;
+  for (let a = -75; a <= 75; a += 25) { const r = a * Math.PI / 180; g += acLine(`M${acf(420 + 100 * Math.sin(r))} ${acf(470 - 100 * Math.cos(r))}L${acf(420 + 120 * Math.sin(r))} ${acf(470 - 120 * Math.cos(r))}`, AC.dim, 4); }
+  const nr = ndl * Math.PI / 180;
+  g += acLine(`M420 470L${acf(420 + 105 * Math.sin(nr))} ${acf(470 - 105 * Math.cos(nr))}`, AC.brick, 8) + acDisc(420, 470, 11, AC.ink, 1, '') +
+    acT(290, 510, '輕', { a: 'middle', s: 32, w: 1, f: AC.teal }) + acT(550, 510, '重', { a: 'middle', s: 32, w: 1, f: AC.brick }) +
+    acPaper(250, 654, 340, 26, AC.kraft, 512, 'acShNear', 1.5) + '</g>';
+  // 兩片會被秤的紙片、一片被丟掉的紙片
+  const pieceAt = (p) => ({ x: lerp(800, 420, p), y: lerp(480, 612, p) - Math.sin(Math.PI * p) * 70 });
+  [['常見字組', AC.note1, 1.0, 3.6], ['少見字組', AC.note2, 4.2, 6.4]].forEach(([lab, fill, ta, tb], i) => {
+    const p = ease(P(u, ta, ta + 0.8)), op = acK(u, ta - 0.1, 0.2) * (1 - acK(u, tb, 0.5)), q = pieceAt(p);
+    if (op > 0.001) g += acCard(q.x - 95, q.y - 35, 190, 70, { fill, seed: 520 + i, op, f: 'acShA', rot: (1 - p) * 8 }, acT(q.x, q.y + 11, lab, { a: 'middle', s: 32, w: 1 }));
+  });
+  const bin = acK(u, 0.8, 0.8), cp = ease(P(u, 7.0, 8.2)), cop = acK(u, 6.8, 0.3) * (1 - acK(u, 7.9, 0.6));
+  const cx = lerp(860, 860, cp), cy = lerp(330, 640, cp);
+  if (cop > 0.001) g += acCard(cx - 125, cy - 28, 250, 56, { fill: AC.note3, seed: 530, op: cop, f: 'acShA', rot: cp * 12 }, acT(cx, cy + 9, '出現不到 2 個回合', { a: 'middle', s: 26, w: 1 }));
+  { const lb = acK(u, 8.5, 0.6); g += acCard(725, 570, 270, 54, { fill: AC.note3, seed: 532, op: lb, dy: (1 - lb) * -20, f: 'acShA' }, acT(860, 607, '出現不到 2 個回合', { a: 'middle', s: 26, w: 1 })) + (lb > 0 ? `<path d="M846 632H874L860 650Z" fill="${AC.brick}" opacity="${lb.toFixed(3)}"/>` : ''); }
+  g += `<g opacity="${bin.toFixed(3)}" transform="translate(0 ${acf((1 - bin) * 40)})">${acPaper(750, 660, 220, 120, AC.teal, 531, 'acShMid', 2)}<path d="${acRR(742, 650, 236, 16, 6)}" fill="#244a4e"/>${acT(860, 735, '去掉', { a: 'middle', s: 36, w: 1, f: AC.cream })}</g>`;
+  // 公式與兩句規則
+  const f1 = acK(u, 8.0, 0.8), f2 = acK(u, 9.0, 0.8), c1 = acK(u, 10.4, 0.7), c2 = acK(u, 11.4, 0.7);
+  g += acCard(1010, 230, 520, 110, { fill: AC.cream, seed: 540, op: f1, dy: (1 - f1) * 40, rot: 0.6 }, acT(1040, 305, 'tf ＝ 1 ＋ ln(次數)', { s: 40, w: 1, f: AC.teal }));
+  g += acCard(1010, 365, 520, 170, { fill: AC.cream, seed: 541, op: f2, dy: (1 - f2) * 40, rot: -0.5 }, acT(1034, 420, 'idf ＝ ln((1＋N)/(1＋df)) ＋ 1', { s: 30, w: 1, f: AC.teal }) + acT(1034, 470, 'N：訓練回合數', { s: 26 }) + acT(1034, 512, 'df：出現該字組的訓練回合數', { s: 26 }));
+  g += acCard(1010, 565, 520, 62, { fill: AC.note1, seed: 542, op: c1, dy: (1 - c1) * 30 }, acT(1270, 606, '詞表只用訓練資料建', { a: 'middle', s: 30, w: 1 }));
+  g += acCard(1010, 648, 520, 62, { fill: AC.note2, seed: 543, op: c2, dy: (1 - c2) * 30 }, acT(1270, 689, '每段各自正規化成長度 1', { a: 'middle', s: 30, w: 1 }));
+  return acScene(u, 5, '特徵', '常見的字分量輕', g, '紙片與分量為示意');
+}
+
+// ===================== 第 6 段：三種輸入組合（F11、F24）=====================
+function s6(u) {
+  let g = '';
+  const L = { prev: [AC.note2, '上一則導師回覆'], stu: [AC.note1, '學生話'], tut: [AC.note3, '導師回覆'] };
+  const cols = [
+    { x: 80, id: 'A', slips: ['stu'], labs: ['P-EX-GEN', 'P-NONE'] },
+    { x: 580, id: 'B', slips: ['tut', 'stu'], labs: ['AF-CHL', 'AF-EVI', 'AF-NEXT', 'AF-REF'] },
+    { x: 1080, id: 'C', slips: ['prev', 'stu'], labs: ['D-COG-GEN', 'D-COG-TASK', 'P-JU-REA'] },
+  ];
+  cols.forEach((c, i) => {
+    const t0 = 0.8 + i * 2.0, k = acK(u, t0, 0.7), dy = (1 - k) * (50 + i * 10);
+    g += acDisc(c.x + 56, 278, 40, AC.brick, k, 'acShA') + acT(c.x + 56, 294, c.id, { a: 'middle', s: 44, w: 1, f: AC.cream, o: k });
+    g += acT(c.x + 114, 292, `組合 ${c.id}`, { s: 36, w: 1, f: AC.teal, o: k });
+    c.slips.forEach((sk, j) => {
+      const kk = acK(u, t0 + 0.4 + j * 0.4, 0.6), y = 330 + j * 110;
+      g += acCard(c.x, y, 420, 74, { fill: L[sk][0], seed: 600 + i * 10 + j, op: kk, dy: (1 - kk) * 40 }, acT(c.x + 210, y + 49, L[sk][1], { a: 'middle', s: 34, w: 1 }));
+    });
+    if (c.slips.length > 1) g += acT(c.x + 210, 432, '＋', { a: 'middle', s: 40, w: 1, f: AC.brick, o: acK(u, t0 + 0.7, 0.4) });
+    g += acT(c.x, 574, '用在這些標籤', { s: 26, w: 1, f: AC.dim, o: acK(u, t0 + 1.0, 0.5) });
+    c.labs.forEach((lb, j) => {
+      const kk = acK(u, t0 + 1.2 + j * 0.2, 0.5);
+      g += acCard(c.x, 590 + j * 62, 300, 52, { fill: AC.cream, seed: 640 + i * 10 + j, op: kk, dy: (1 - kk) * 24, f: 'acShA' }, acT(c.x + 150, 626 + j * 62, lb, { a: 'middle', s: 28, w: 1, b: 1 }));
+    });
+  });
+  return acScene(u, 6, '特徵', '三種輸入組合', g);
+}
+
+// ===================== 第 7 段：每個標籤一個天平（F12、F13）=====================
+function acBalance(cx, baseY, tilt, op, name) {
+  if (op <= 0.001) return '';
+  const py = baseY - 125, r = tilt * Math.PI / 180, ex = 50 * Math.cos(r), ey = 50 * Math.sin(r);
+  const pan = (x, y, col) => acLine(`M${acf(x)} ${acf(y)}L${acf(x - 30)} ${acf(y + 56)}M${acf(x)} ${acf(y)}L${acf(x + 30)} ${acf(y + 56)}`, AC.dim, 3) + `<path d="M${acf(x - 36)} ${acf(y + 56)}H${acf(x + 36)}Q${acf(x + 30)} ${acf(y + 80)} ${acf(x)} ${acf(y + 80)}Q${acf(x - 30)} ${acf(y + 80)} ${acf(x - 36)} ${acf(y + 56)}Z" fill="${col}"/>`;
+  return `<g opacity="${Math.round(op * 1000) / 1000}"><g filter="url(#acShMid)"><path d="M${cx - 46} ${baseY}L${cx - 7} ${py}H${cx + 7}L${cx + 46} ${baseY}Z" fill="${AC.kraft}"/>${pan(cx - ex, py - ey, AC.teal)}${pan(cx + ex, py + ey, AC.brick)}<path d="M${acf(cx - ex - 8)} ${acf(py - ey - 8)}L${acf(cx + ex + 8)} ${acf(py + ey - 8)}L${acf(cx + ex + 8)} ${acf(py + ey + 4)}L${acf(cx - ex - 8)} ${acf(py - ey + 4)}Z" fill="${AC.ink}"/></g>${acDisc(cx, py - 2, 9, AC.cream, 1, '')}${acT(cx, baseY + 38, name, { a: 'middle', s: 24, w: 1, b: 1 })}</g>`;
+}
+function s7(u) {
+  let g = '';
+  const names = ['AF-CHL', 'AF-EVI', 'P-EX-GEN', 'D-COG-TASK', 'P-JU-REA'], tilts = [-9, 7, -4, 10, -6];
+  const hk = acK(u, 0.5, 0.7);
+  g += acCard(90, 215, 540, 58, { fill: AC.cream, seed: 700, op: hk, dy: (1 - hk) * 30, rot: -0.4 }, acT(360, 255, '每個標籤各訓練一個邏輯迴歸', { a: 'middle', s: 30, w: 1, f: AC.teal }));
+  names.forEach((nm, i) => {
+    const k = acK(u, 1.0 + i * 0.4, 0.7), sw = Math.exp(-3 * P(u, 1.4 + i * 0.4, 4.5)) * Math.cos(P(u, 1.4 + i * 0.4, 4.5) * 14);
+    g += `<g transform="translate(0 ${acf((1 - k) * (30 + i * 8))})">${acBalance(160 + i * 200, 470, tilts[i] * (1 - sw * 0.9), k, nm)}</g>`;
+  });
+  // 強度 C 刻度尺（直立）
+  const rk = acK(u, 3.0, 0.8), tk = [780, 652, 525, 397, 270], tl = ['0.1', '1', '10', '100', '1000'];
+  g += `<g opacity="${rk.toFixed(3)}" transform="translate(${acf((1 - rk) * 60)} 0)">` + acPaper(1170, 255, 60, 540, AC.cream, 710, 'acShMid', 2);
+  tk.forEach((y, i) => { g += acLine(`M1170 ${y}H1214`, AC.ink, 4) + acT(1250, y + 10, tl[i], { s: 30, w: 1, f: AC.teal, b: 1 }); });
+  g += acT(1150, 238, '強度 C', { s: 34, w: 1, f: AC.brick }) + '</g>';
+  const lf = ease(P(u, 4.5, 10.5)), ky = lerp(780, 270, lf);
+  g += `<path d="M1124 ${acf(ky - 18)}L1160 ${acf(ky)}L1124 ${acf(ky + 18)}Z" fill="${AC.brick}" opacity="${rk.toFixed(3)}" filter="url(#acShA)"/>`;
+  // 權重帶：C 小壓得緊、C 大放得開（比喻）
+  const bk = acK(u, 3.4, 0.8), sp = lerp(26, 340, lf);
+  g += `<g opacity="${bk.toFixed(3)}" transform="translate(0 ${acf((1 - bk) * 40)})">${acPaper(90, 560, 900, 250, AC.cream, 711, 'acShMid', 2)}` +
+    acT(120, 605, '權重', { s: 30, w: 1, f: AC.teal }) +
+    `<path d="${acRR(540 - sp - 36, 628, 14, 70, 4)}" fill="${AC.mid}"/><path d="${acRR(540 + sp + 22, 628, 14, 70, 4)}" fill="${AC.mid}"/>`;
+  for (let i = 0; i < 7; i++) g += acDisc(540 + sp * (i - 3) / 3, 663, 17, [AC.brick, AC.teal, AC.gold][i % 3], 1, 'acShA');
+  const sm = 1 - lf;
+  g += acT(120, 748, 'C 小：權重壓得緊', { s: 30, w: sm > 0.5, f: sm > 0.5 ? AC.brick : AC.dim }) + acT(120, 792, 'C 大：權重放得開', { s: 30, w: sm <= 0.5, f: sm <= 0.5 ? AC.brick : AC.dim }) + '</g>';
+  return acScene(u, 7, '訓練', '每個標籤一個天平', g, '比喻・示意');
+}
+
+// ===================== 第 8 段：訓練折裡再輪流留一折（F14）=====================
+function acClip(x, y, op) {
+  if (op <= 0.001) return '';
+  return `<g opacity="${Math.round(op * 1000) / 1000}" transform="translate(${acf(x)} ${acf(y)})" filter="url(#acShA)"><path d="M-30 0H30V36H-30Z" fill="${AC.ink}"/><path d="M-22 0V-30Q-22 -42 0 -42Q22 -42 22 -30V0" fill="none" stroke="#a9a08f" stroke-width="7"/><path d="M-20 36H20V46H-20Z" fill="${AC.brick}"/></g>`;
+}
+function s8(u) {
+  let g = '';
+  const bx = [130, 470, 810, 1150], seg = 330, strY = 390;
+  const bk = acK(u, 0.3, 0.8);
+  // 合併帶
+  g += `<g opacity="${bk.toFixed(3)}">${acPaper(bx[0], strY, 4 * seg - 10, 60, AC.cream, 800, 'acShMid', 2)}</g>`;
+  for (let r = 0; r < 4; r++) {
+    const tr = 1.0 + r * 1.75, ph = u < tr ? 0 : u < tr + 0.5 ? Math.PI * P(u, tr, tr + 0.5) : u < tr + 1.2 ? Math.PI : Math.PI + Math.PI * P(u, tr + 1.2, tr + 1.7);
+    const sx = Math.abs(Math.cos(ph)), back = Math.cos(ph) < 0 && ph > 0 && ph < 2 * Math.PI, bcx = bx[r] + 150;
+    const bop = bk;
+    g += `<g opacity="${bop.toFixed(3)}" transform="translate(${bcx} 0) scale(${Math.max(sx, 0.02).toFixed(3)} 1) translate(${-bcx} 0)">${acPaper(bx[r], 215, 300, 110, back ? AC.brick : AC.teal, 810 + r, 'acShMid', 2)}${acT(bcx, 282, back ? '驗證' : '訓練折', { a: 'middle', s: 38, w: 1, f: AC.cream })}</g>`;
+    // 分數落進合併帶
+    const dp = ease(P(u, tr + 0.7, tr + 1.2));
+    if (dp > 0) g += acCard(bx[r] + 4, lerp(330, strY + 2, dp), seg - 18, 56, { fill: [AC.note1, AC.note2, AC.note3, AC.note1][r], seed: 820 + r, op: 1, f: dp < 1 ? 'acShA' : '' }, '');
+  }
+  g += acT(bx[0] + 2 * seg - 5, strY + 42, '折外分數合併', { a: 'middle', s: 32, w: 1, f: AC.ink, o: acK(u, 8.0, 0.5) });
+  // 五個 C 候選的 log-loss 柱
+  const ck = acK(u, 8.4, 0.6), hs = [190, 140, 80, 120, 165], cl = ['0.1', '1', '10', '100', '1000'], base = 770;
+  g += acT(90, 495, 'log-loss', { s: 28, w: 1, f: AC.teal, o: ck });
+  hs.forEach((h, i) => {
+    const cx = 200 + i * 170, k = acK(u, 8.5 + i * 0.15, 0.6);
+    g += `<g opacity="${ck.toFixed(3)}">${k > 0 ? `<g filter="url(#acShMid)"><path d="${acRR(cx - 45, base - h * k, 90, h * k, 6)}" fill="${i === 2 ? AC.teal : AC.blue}"/></g>` : ''}${acT(cx, base + 40, cl[i], { a: 'middle', s: 30, w: 1, b: 1, o: 1 })}</g>`;
+  });
+  const cp = ease(P(u, 9.8, 10.5));
+  g += acClip(200 + 2 * 170, lerp(base - 80 - 160, base - 80 - 44, cp), acK(u, 9.7, 0.3));
+  // 同分示範
+  const dk = acK(u, 11.3, 0.7);
+  g += (dk > 0 ? acLine('M958 520V800', AC.dim, 4, 0.5 * dk, '12 10') : '') + acT(1010, 510, '再演一次', { s: 26, w: 1, f: AC.dim, o: dk });
+  [1010, 1130].forEach((cx, i) => { g += `<g opacity="${dk.toFixed(3)}">${acPaper(cx - 38, base - 120 * dk, 76, 120 * dk, AC.blue, 830 + i, 'acShMid', 1.5)}${acT(cx, base + 38, i ? 'C 大' : 'C 小', { a: 'middle', s: 28, w: 1, o: 1 })}</g>`; });
+  const jp = ease(P(u, 12.3, 12.9));
+  g += acClip(lerp(1120, 1010, jp), lerp(base - 120 - 70, base - 120 - 44, jp) - Math.sin(Math.PI * jp) * 40, acK(u, 11.9, 0.3));
+  const tk = acK(u, 12.9, 0.7);
+  g += acCard(1240, 640, 290, 70, { fill: AC.cream, seed: 840, op: tk, dy: (1 - tk) * 30, rot: 0.8 }, acT(1385, 686, '同分取較小的 C', { a: 'middle', s: 30, w: 1, f: AC.brick }));
+  return acScene(u, 8, '訓練', '訓練折裡再輪流留一折', g, '柱高為示意');
+}
+
+// ===================== 第 9 段：門檻切在兩個分數中間（F15、F16）=====================
+const AC9_XS = [150, 240, 330, 420, 510, 600, 690, 785, 875, 960, 1095, 1190, 1295, 1420];
+const AC9_TY = '00000101001111'.split('').map(Number); // 由分數低到高；由高到低讀＝正正正正反反正反正反反反反反
+const AC9_F1 = (() => { const Pt = AC9_TY.reduce((a, b) => a + b, 0), f = []; for (let k = 1; k < 14; k++) { let tp = 0, fp = 0; for (let i = k; i < 14; i++) AC9_TY[i] ? tp++ : fp++; f[k] = 2 * tp / (2 * tp + fp + Pt - tp); } return f; })();
+function acF1At(x) { let k = 13; for (let i = 13; i >= 1; i--) if (AC9_XS[i] >= x - 0.001) k = i; return AC9_F1[k]; } // 預測為正＝分數 ≥ 切刀位置
+function acBlade(x, op) {
+  if (op <= 0.001) return '';
+  return `<g opacity="${Math.round(op * 1000) / 1000}" filter="url(#acShMid)"><path d="M${acf(x - 5)} 360L${acf(x + 5)} 360V608L${acf(x)} 622L${acf(x - 5)} 608Z" fill="#bdb5a3"/><path d="${acRR(x - 20, 330, 40, 40, 8)}" fill="${AC.brick}"/></g>`;
+}
+function s9(u) {
+  let g = '';
+  const ak = acK(u, 0.3, 0.8);
+  // 切刀位置時間表：掃過 → 回到較低同分 → 跳到較高同分 → 滑到中點
+  const xA = AC9_XS[5], xB = AC9_XS[10], xM = (AC9_XS[9] + AC9_XS[10]) / 2;
+  let bx = AC9_XS[13];
+  if (u >= 2.6 && u < 7.6) bx = lerp(AC9_XS[13], AC9_XS[1], P(u, 2.6, 7.6));
+  else if (u >= 7.6 && u < 9.4) bx = lerp(AC9_XS[1], xA, ease(P(u, 8.4, 9.0)));
+  else if (u >= 9.4) bx = u < 10.4 ? lerp(xA, xB, ease(P(u, 9.4, 10.0))) : lerp(xB, xM, ease(P(u, 10.4, 11.2)));
+  const bop = acK(u, 2.2, 0.5);
+  // 軸、左右兩側底色
+  g += `<g opacity="${ak.toFixed(3)}">` + (bop > 0 ? `<path d="M${acf(bx)} 360H1500V610H${acf(bx)}Z" fill="${AC.teal}" opacity="${(0.13 * bop).toFixed(3)}"/><path d="M110 360H${acf(bx)}V610H110Z" fill="${AC.brick}" opacity="${(0.1 * bop).toFixed(3)}"/>` : '') +
+    acPaper(100, 566, 1400, 14, AC.kraft, 900, 'acShMid', 1.5) + acT(110, 640, '分數低', { s: 28, w: 1, f: AC.dim }) + acT(1490, 640, '分數高', { a: 'end', s: 28, w: 1, f: AC.dim }) + '</g>';
+  g += acBlade(bx, bop);
+  AC9_XS.forEach((x, i) => { const k = acK(u, 0.4 + i * 0.08, 0.5); g += acDisc(x, 528 - (1 - k) * 60, 26, AC9_TY[i] ? AC.teal : AC.brick, k, 'acShMid'); });
+  // 標示與卡片
+  const c1 = acK(u, 1.8, 0.7);
+  g += acCard(90, 215, 500, 66, { fill: AC.cream, seed: 910, op: c1, dy: (1 - c1) * 30, rot: -0.4 }, acT(340, 258, '分數 ≥ 門檻＝有這個標籤', { a: 'middle', s: 30, w: 1, f: AC.teal }));
+  const mk = acK(u, 2.2, 0.6), fw = acF1At(bx) * 260;
+  g += `<g opacity="${mk.toFixed(3)}">${acT(1200, 262, 'F1', { s: 34, w: 1, f: AC.brick })}<path d="${acRR(1262, 236, 250, 30, 8)}" fill="${AC.cream}" stroke="${AC.dim}" stroke-width="3"/><path d="${acRR(1262, 236, Math.max(8, fw * 0.96), 30, 8)}" fill="${AC.teal}"/></g>`;
+  const fk = acK(u, 7.9, 0.5);
+  [5, 10].forEach((k, i) => { const x = AC9_XS[k], o = acK(u, 7.9 + i * 0.3, 0.5); g += acCard(x - 65, 650, 130, 46, { fill: AC.note1, seed: 920 + i, op: o, dy: (1 - o) * 24, f: 'acShA' }, acT(x, 683, 'F1 最大', { a: 'middle', s: 24, w: 1, f: AC.brick, b: 1 })); });
+  const c2 = acK(u, 9.2, 0.7);
+  g += acCard(640, 215, 520, 66, { fill: AC.note2, seed: 930, op: c2, dy: (1 - c2) * 30, rot: 0.5 }, acT(900, 258, '同分取較高的門檻', { a: 'middle', s: 34, w: 1, f: AC.brick }));
+  const tk = acK(u, 11.2, 0.6);
+  g += acCard(xM - 175, 712, 350, 50, { fill: AC.cream, seed: 940, op: tk, dy: (1 - tk) * 24, f: 'acShA' }, acT(xM, 746, '門檻＝兩個分數的中點', { a: 'middle', s: 28, w: 1, f: AC.teal })) + (tk > 0 ? acLine(`M${acf(xM)} 700V626`, AC.teal, 4, tk) : '');
+  const rk = acK(u, 12.0, 0.7);
+  g += acCard(1010, 772, 500, 58, { fill: AC.cream, seed: 950, op: rk, dy: (1 - rk) * 30, rot: -0.4 }, acT(1260, 812, '選好後用整個訓練折重訓', { a: 'middle', s: 30, w: 1 }));
+  const lk = acK(u, 1.0, 0.6);
+  g += acDisc(120, 800, 18, AC.teal, lk) + acT(150, 810, '正例', { s: 28, w: 1, o: lk }) + acDisc(300, 800, 18, AC.brick, lk) + acT(330, 810, '反例', { s: 28, w: 1, o: lk });
+  return acScene(u, 9, '訓練', '門檻切在兩個分數中間', g, '分數為示意');
+}
+
+// ===================== 第 10 段：五折合併，兩把尺都要過（F17、F18）=====================
+function acRuler(x, y, w, h, label, op, seed) {
+  if (op <= 0.001) return '';
+  let t = '';
+  for (let i = 0; i <= 20; i++) { const lx = x + 14 + i * (w - 28) / 20; t += `M${acf(lx)} ${y}V${y + (i % 5 === 0 ? 24 : 14)}`; }
+  return `<g opacity="${Math.round(op * 1000) / 1000}">${acPaper(x, y, w, h, AC.gold, seed, 'acShMid', 2)}${acLine(t, AC.ink, 3, 0.55)}${acT(x + w / 2, y + h - 18, label, { a: 'middle', s: 40, w: 1, f: AC.ink })}</g>`;
+}
+function s10(u) {
+  let g = '';
+  const cxs = [230, 515, 800, 1085, 1370], tint = [AC.note1, AC.note2, AC.note3, AC.far, '#e8cfa0'], strY = 420;
+  const bk = acK(u, 0.3, 0.8);
+  g += `<g opacity="${bk.toFixed(3)}">${acPaper(150, strY, 1300, 56, AC.cream, 1000, 'acShMid', 2)}</g>`;
+  for (let r = 0; r < 5; r++) {
+    const tr = 1.0 + r * 1.6, on = P(u, tr, tr + 0.3) * (1 - P(u, tr + 1.3, tr + 1.5));
+    g += `<g opacity="${bk.toFixed(3)}" transform="translate(0 ${acf((1 - bk) * 40)})">` + acPaper(cxs[r] - 100, 266, 200, 80, tint[r], 1010 + r, 'acShMid', 2) + acPaper(cxs[r] - 100, 258, 200, 80, tint[(r + 2) % 5], 1020 + r, '', 2) +
+      acT(cxs[r], 312, `折 ${r + 1}`, { a: 'middle', s: 32, w: 1 }) + (on > 0.01 ? `<path d="${acRR(cxs[r] - 108, 250, 216, 104, 12)}" fill="none" stroke="${AC.brick}" stroke-width="6" opacity="${on.toFixed(3)}"/>` : '') + '</g>';
+    const dp = ease(P(u, tr + 0.5, tr + 1.1));
+    if (dp > 0) g += acCard(150 + r * 260 + 3, lerp(346, strY + 4, dp), 254, 48, { fill: tint[r], seed: 1030 + r, f: dp < 1 ? 'acShA' : '' }, '');
+  }
+  const lb = ease(P(u, 1.0, 1.4)) * (1 - P(u, 9.0, 9.4)), ri = Math.min(4, Math.max(0, Math.floor((u - 1.0) / 1.6)));
+  g += acT(cxs[ri], 232, '沒看過的那一折', { a: 'middle', s: 26, w: 1, f: AC.brick, o: u < 9.0 ? lb : 0 });
+  g += acT(800, strY + 40, '五折的預測合在一起算', { a: 'middle', s: 30, w: 1, o: acK(u, 9.0, 0.6) });
+  const rk1 = acK(u, 9.8, 0.7), rk2 = acK(u, 10.5, 0.7);
+  g += acT(150, 546, '判定門檻事先訂好', { s: 26, w: 1, f: AC.dim, o: rk1 });
+  g += acRuler(150, 565, 560, 86, 'κ ≥ 0.6', rk1, 1040) + acRuler(890, 565, 560, 86, 'F1 ≥ 0.7', rk2, 1041);
+  g += acDisc(800, 608, 34, AC.brick, rk2, 'acShA') + acT(800, 622, '且', { a: 'middle', s: 38, w: 1, f: AC.cream, o: rk2 });
+  const ck = acK(u, 11.2, 0.8);
+  g += acCard(150, 692, 1000, 118, { fill: AC.cream, seed: 1050, op: ck, dy: (1 - ck) * 40, rot: -0.4 }, acT(180, 744, '2,602 筆裡有 1,902 筆導師回覆是重複文字', { s: 30, w: 1 }) + acT(180, 790, '→ 導師碼只看 AI 生成回覆 688 筆', { s: 30, w: 1, f: AC.brick }));
+  return acScene(u, 10, '評估', '五折合併，兩把尺都要過', g);
+}
+
+// ===================== 第 11 段：28 個標籤，11 個過關（F19、F20、F21）=====================
+const AC11_PASS = [1, 4, 6, 9, 12, 15, 17, 20, 22, 25, 27];
+const AC11_NAME = ['AF-WHY', 'AF-SCOPE', 'AF-CHL', 'AF-EVI', 'AF-NEXT', 'AF-REF', 'P-EX-GEN', 'P-NONE', 'D-COG-GEN', 'D-COG-TASK', 'P-JU-REA'];
+function s11(u) {
+  let g = '';
+  const cell = (i) => ({ x: 90 + (i % 7) * 150, y: 230 + Math.floor(i / 7) * 70 });
+  const target = (n) => n === 0 ? { x: 100, y: 640 } : n === 1 ? { x: 370, y: 640 } : { x: 650 + ((n - 2) % 3) * 160, y: 640 + Math.floor((n - 2) / 3) * 64 };
+  const bk = acK(u, 0.3, 0.7);
+  const passed = {};
+  AC11_PASS.forEach((c, n) => { passed[c] = n; });
+  const stampT = (n) => 3.0 + n * 0.22, flyT = (n) => 5.2 + n * 0.28;
+  let flying = '';
+  for (let i = 0; i < 28; i++) {
+    const c = cell(i), k = acK(u, 0.3 + i * 0.03, 0.5), n = passed[i];
+    if (n === undefined) { g += acCard(c.x, c.y, 140, 56, { fill: AC.blank, seed: 1100 + i, op: k, dy: (1 - k) * 30, f: 'acShA' }, acLine(`M${c.x + 22} ${c.y + 28}H${c.x + 118}`, AC.dim, 4, 0.3)); continue; }
+    const st = acK(u, stampT(n), 0.4), fp = ease(P(u, flyT(n), flyT(n) + 0.8)), tg = target(n);
+    if (fp <= 0) { g += acCard(c.x, c.y, 140, 56, { fill: st > 0.5 ? AC.note1 : AC.blank, seed: 1100 + i, op: k, dy: (1 - k) * 30, f: 'acShA' }, acT(c.x + 70, c.y + 43, AC11_NAME[n], { a: 'middle', s: 22, w: 1, b: 1, o: st }) + acDisc(c.x + 127, c.y + 11, 12, AC.brick, st, '') + acT(c.x + 127, c.y + 19, '過', { a: 'middle', s: 22, w: 1, f: AC.cream, o: st }) + (st <= 0 ? acLine(`M${c.x + 22} ${c.y + 28}H${c.x + 118}`, AC.dim, 4, 0.3) : '')); }
+    else {
+      g += `<path d="${acRR(c.x, c.y, 140, 56, 8)}" fill="none" stroke="${AC.dim}" stroke-width="3" stroke-dasharray="10 8" opacity=".5"/>`;
+      const x = lerp(c.x, tg.x, fp), y = lerp(c.y, tg.y, fp) - Math.sin(Math.PI * fp) * 70;
+      flying += acCard(x, y, 140, 56, { fill: AC.note1, seed: 1100 + i, f: 'acShA' }, acT(x + 70, y + 43, AC11_NAME[n], { a: 'middle', s: 22, w: 1, b: 1 }) + acDisc(x + 127, y + 11, 12, AC.brick, 1, '') + acT(x + 127, y + 19, '過', { a: 'middle', s: 22, w: 1, f: AC.cream }));
+    }
+  }
+  g += flying;
+  g += acCard(90, 512, 270, 46, { fill: AC.cream, seed: 1150, op: acK(u, 8.4, 0.6), dy: (1 - acK(u, 8.4, 0.6)) * 20, f: 'acShA' }, acT(225, 546, '還不夠 17 個', { a: 'middle', s: 28, w: 1, f: AC.dim }));
+  [['手寫權重 1', 90, 260, 5.0], ['手寫特徵學權重 1', 360, 270, 5.0], ['字詞小模型 9', 650, 490, 5.0]].forEach(([lab, x, w, t], i) => {
+    const k = acK(u, t - 0.2, 0.6);
+    g += acCard(x, 572, w, 48, { fill: [AC.note3, AC.note2, AC.note1][i], seed: 1160 + i, op: k, dy: (1 - k) * 30, f: 'acShA' }, acT(x + w / 2, 607, lab, { a: 'middle', s: 30, w: 1 }));
+  });
+  const c1 = acK(u, 6.4, 0.7), c2 = acK(u, 9.2, 0.7), c3 = acK(u, 10.6, 0.7);
+  g += acCard(1180, 230, 350, 165, { fill: AC.cream, seed: 1170, op: c1, dy: (1 - c1) * 40, rot: 0.8, pin: true }, acT(1204, 296, 'AF-WHY（手寫權重）', { s: 26, w: 1, f: AC.teal, b: 1 }) + acT(1204, 346, 'F1 0.960', { s: 38, w: 1 }) + acT(1204, 386, 'κ 0.942', { s: 38, w: 1 }));
+  g += acCard(1180, 420, 350, 112, { fill: AC.note3, seed: 1171, op: c2, dy: (1 - c2) * 40, rot: -0.6 }, acT(1204, 470, '也比過小型編碼器：', { s: 28, w: 1 }) + acT(1204, 512, '0 個標籤需要它', { s: 30, w: 1, f: AC.brick }));
+  g += acCard(1180, 550, 350, 255, { fill: AC.cream, seed: 1172, op: c3, dy: (1 - c3) * 40, rot: 0.5 }, acT(1204, 594, '正式判定 28 個（達標／個數）', { s: 24, w: 1, f: AC.teal, b: 1 }) + acT(1204, 644, '導師碼　6/6', { s: 30, w: 1 }) + acT(1204, 690, '學生 P 碼　3/11', { s: 30, w: 1 }) + acT(1204, 736, '學生 D 碼　2/10', { s: 30, w: 1 }) + acT(1204, 782, '數學作答錯誤　0/1', { s: 30, w: 1 }));
+  return acScene(u, 11, '評估', '28 個標籤，11 個過關', g);
+}
+
+// ===================== 第 12 段：最終模型與提醒（F2、F22、F23）=====================
+function acGear(cx, cy, r, ang, col) {
+  let d = '';
+  const n = 10;
+  for (let i = 0; i < n * 2; i++) { const a = (ang + i * 180 / n) * Math.PI / 180, rr = i % 2 ? r * 0.8 : r; d += (i ? 'L' : 'M') + acf(cx + rr * Math.cos(a)) + ' ' + acf(cy + rr * Math.sin(a)); }
+  return `<path d="${d}Z" fill="${col}"/><circle cx="${cx}" cy="${cy}" r="${r * 0.3}" fill="${AC.cream}"/>`;
+}
+function s12(u) {
+  let g = '';
+  const lk = acK(u, 0.3, 0.8);
+  // 左：全部回合一疊
+  let st = '';
+  for (let i = 0; i < 9; i++) st += acPaper(120 + ((i * 29) % 5) * 5, 590 - i * 22, 360, 38, i % 2 ? AC.note1 : AC.cream, 1200 + i, '', 1.5);
+  g += `<g opacity="${lk.toFixed(3)}" transform="translate(${acf((1 - lk) * -110)} 0)"><g filter="url(#acShNear)">${st}</g></g>`;
+  const tg = acK(u, 0.9, 0.7);
+  g += acCard(110, 300, 380, 72, { fill: AC.note2, seed: 1210, op: tg, dy: (1 - tg) * -50, rot: -1.2, tape: true }, acT(300, 349, '全部 2,602 回合', { a: 'middle', s: 38, w: 1 }));
+  // 紙條飛進機器
+  for (let i = 0; i < 8; i++) {
+    const t0 = 1.6 + i * 0.5, p = ease(P(u, t0, t0 + 1.0));
+    if (p <= 0 || p >= 1) continue;
+    g += acCard(lerp(150, 760, p), lerp(540, 255, p) - Math.sin(Math.PI * p) * 120, 180 * (1 - 0.4 * p), 36 * (1 - 0.4 * p), { fill: i % 2 ? AC.note1 : AC.cream, seed: 1220 + i, op: 1 - 0.7 * P(p, 0.8, 1), f: 'acShA', rot: p * 10 }, '');
+  }
+  // 中：紙做的小機器
+  const mk = acK(u, 0.6, 0.9), gr = u * 40;
+  g += `<g opacity="${mk.toFixed(3)}" transform="translate(0 ${acf((1 - mk) * 60)})">${acPaper(720, 262, 240, 70, AC.mid, 1230, 'acShMid', 2)}${acPaper(650, 330, 360, 300, AC.brick, 1231, 'acShNear', 2.5)}${acGear(700, 372, 30, gr, AC.gold)}${acGear(766, 372, 22, -gr * 1.4, AC.cream)}${acPaper(720, 540, 70, 56, '#a85a3c', 1232, '', 1.5)}</g>`;
+  g += acCard(690, 410, 280, 100, { fill: AC.cream, seed: 1233, op: mk, dy: (1 - mk) * 60, rot: 0 }, acT(830, 478, '最終模型', { a: 'middle', s: 46, w: 1, f: AC.teal }));
+  const t1 = acK(u, 4.6, 0.7), t2 = acK(u, 5.4, 0.7);
+  g += acCard(480, 652, 420, 56, { fill: AC.note1, seed: 1240, op: t1, dy: (1 - t1) * 30, rot: -0.6 }, acT(690, 692, '10 個標籤用全部回合重訓', { a: 'middle', s: 30, w: 1 }));
+  g += acCard(930, 652, 360, 56, { fill: AC.note3, seed: 1241, op: t2, dy: (1 - t2) * 30, rot: 0.6 }, acT(1110, 692, '本身沒有另外評估', { a: 'middle', s: 30, w: 1 }));
+  // 右：吐出建議紙條，手拿印章
+  const sp = ease(P(u, 6.6, 7.6)), sx = lerp(980, 1090, sp);
+  if (sp > 0) g += acCard(sx, 420, 360, 200, { fill: AC.cream, seed: 1250, op: sp, rot: 1 }, acT(sx + 180, 468, '編碼建議', { a: 'middle', s: 36, w: 1, f: AC.teal }) + ['分數', '門檻', '建議'].map((s, i) => acT(sx + 30, 520 + i * 40, s, { s: 28 }) + acLine(`M${sx + 110} ${520 + i * 40}H${sx + 205}`, AC.dim, 3, 0.45, '8 6')).join(''));
+  const hp = ease(P(u, 8.6, 9.4)) - ease(P(u, 10.3, 10.9)), pr = ease(P(u, 9.4, 9.9)) - ease(P(u, 10.0, 10.3)), hop = acK(u, 8.4, 0.3) * (1 - acK(u, 10.9, 0.4));
+  const hy = lerp(180, 470, hp) + pr * 70;
+  if (hop > 0.001) g += `<g opacity="${hop.toFixed(3)}" filter="url(#acShA)">${acPaper(1330, hy - 160, 90, 100, '#6f9bb0', 1260, '', 2)}<circle cx="1375" cy="${acf(hy - 40)}" r="40" fill="${AC.skin}"/>${acPaper(1348, hy - 6, 54, 30, AC.ink, 1261, '', 1.5)}${acPaper(1325, hy + 22, 100, 46, AC.brick, 1262, '', 1.5)}${acT(1375, hy + 54, '由人確認', { a: 'middle', s: 24, w: 1, f: AC.cream, b: 1 })}</g>`;
+  const ik = acK(u, 10.9, 0.5);
+  if (ik > 0.001) g += `<g opacity="${(0.9 * ik).toFixed(3)}" transform="rotate(-8 1375 585)"><path d="${acRR(1305, 558, 140, 54, 8)}" fill="none" stroke="${AC.brick}" stroke-width="5"/>${acT(1375, 595, '由人確認', { a: 'middle', s: 26, w: 1, f: AC.brick })}</g>`;
+  const rk = acK(u, 11.8, 0.8);
+  g += acCard(140, 752, 960, 70, { fill: AC.cream, seed: 1270, op: rk, dy: (1 - rk) * 40, rot: -0.3 }, acT(620, 798, '分數是和 AI 標籤的一致程度，不是人工標準', { a: 'middle', s: 32, w: 1, f: AC.brick }));
+  return acScene(u, 12, '成品', '最終模型與提醒', g);
+}
+
+const SEGS = [
+  { len: 12, grp: "資料", name: "一疊對話要貼標籤", scene: s1,
+    cap: "手上有 <b>2,602 個對話回合</b>要貼標籤。拿來學的標籤是另一個 AI 依編碼手冊編的，<b>不是人工標準</b>。" },
+  { len: 12, grp: "資料", name: "一回合有三張紙條", scene: s2,
+    cap: "每回合有三段文字：<b>學生話</b>、<b>導師回覆</b>、<b>上一則導師回覆</b>；第 1 回合沒有上一則，就留空。（例句為自編）" },
+  { len: 14, grp: "資料", name: "同一位學生放同一疊", scene: s3,
+    cap: "以<b>學生</b>為單位分成 5 折：回合數多的先放，每次放進<b>目前最少</b>的那一疊；同一位學生不會跨兩疊。" },
+  { len: 14, grp: "特徵", name: "把句子剪成小紙片", scene: s4,
+    cap: "先把文字整理乾淨，再剪成<b>一到三個字</b>的字組，標點也留著；三段文字<b>各剪各的</b>，不跨段。（例句為自編）" },
+  { len: 13, grp: "特徵", name: "常見的字分量輕", scene: s5,
+    cap: "到處都出現的字組分量輕，少見的分量重；出現<b>不到 2 個回合</b>的丟掉。詞表<b>只用訓練資料</b>建，每段各自調成一樣長。" },
+  { len: 12, grp: "特徵", name: "三種輸入組合", scene: s6,
+    cap: "不同標籤看不同的組合：<b>A</b> 只看學生話；<b>B</b> 導師回覆加學生話；<b>C</b> 上一則導師回覆加學生話。" },
+  { len: 13, grp: "訓練", name: "每個標籤一個天平", scene: s7,
+    cap: "每個標籤各訓練一個<b>邏輯迴歸</b>。強度 <b>C</b> 管權重可以放多大，有五個候選：0.1、1、10、100、1000。" },
+  { len: 15, grp: "訓練", name: "訓練折裡再輪流留一折", scene: s8,
+    cap: "在訓練用的折裡輪流留一折當驗證，把分數合起來，選 <b>log-loss 最小</b>的 C；<b>同分取較小的 C</b>。（柱高為示意）" },
+  { len: 14, grp: "訓練", name: "門檻切在兩個分數中間", scene: s9,
+    cap: "門檻取 <b>F1 最大</b>的切點和下一個相異分數的<b>中點</b>；<b>同分取較高的門檻</b>。選好後用整個訓練折重訓。（分數為示意）" },
+  { len: 13, grp: "評估", name: "五折合併，兩把尺都要過", scene: s10,
+    cap: "五折各自預測沒看過的那一折，合在一起算：<b>κ ≥ 0.6 且 F1 ≥ 0.7</b> 才算過。導師碼只看 AI 生成回覆的 <b>688 筆</b>。" },
+  { len: 14, grp: "評估", name: "28 個標籤，11 個過關", scene: s11,
+    cap: "28 個標籤有 <b>11 個過關</b>：手寫權重 1 個、手寫特徵學權重 1 個、字詞小模型 9 個；也比過小型編碼器，沒有標籤需要它。" },
+  { len: 14, grp: "成品", name: "最終模型與提醒", scene: s12,
+    cap: "最後用<b>全部回合</b>照同樣方式重訓成最終模型（手寫權重那個不用訓練）；它本身沒有另外評估。分數是和 AI 標籤的一致程度，<b>只當編碼建議，要由人確認</b>。" },
+];
+
+// ===================== 工具（通常不用改）=====================
+const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
+const P = (u, a, b) => clamp((u - a) / (b - a), 0, 1);           // u 在 [a,b] 的進度 0–1
+const ease = (x) => x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+const lerp = (a, b, k) => a + (b - a) * k;
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+function rng(seed) { let s = seed >>> 0; return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296); } // 固定種子亂數
+function txt(x, y, s, o = {}) {
+  const a = o.a || 'start', size = o.s || 32, fill = o.f || 'var(--chalk)', op = o.o ?? 1, w = o.w ? 700 : 400, cls = o.c || 't-chalk';
+  return `<text x="${x}" y="${y}" class="${cls}" font-size="${size}" font-weight="${w}" text-anchor="${a}" fill="${fill}" opacity="${op}">${esc(s)}</text>`;
+}
+function box(x, y, w, h, stroke = 'var(--chalk)', op = 1, fill = 'none') {
+  return `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="18" fill="${fill}" stroke="${stroke}" stroke-width="3" opacity="${op}"/>`;
+}
+function head(u, kicker, title) {
+  const o = ease(P(u, 0, 0.8));
+  return txt(80, 90, kicker, { c: 't-body', s: 24, f: 'var(--chalk-dim)', o }) + txt(80, 150, title, { s: 50, w: 1, o });
+}
+
+let acc = 0; SEGS.forEach((s) => { s.a = acc; acc += s.len; s.b = acc; });
+window.DURATION = acc;
+window.SEGS = SEGS.map(({ len, grp, name, cap, a, b }) => ({ len, grp, name, cap, a, b }));
+const stage = document.getElementById('stage'), capEl = document.getElementById('caption');
+const segIndex = (t) => { for (let i = 0; i < SEGS.length; i++) if (t < SEGS[i].b) return i; return SEGS.length - 1; };
+window.seek = async function (t) {
+  t = clamp(Number(t) || 0, 0, window.DURATION);
+  const i = segIndex(t), s = SEGS[i];
+  const u = t - s.a;
+  // 段落切換時淡入淡出（只由 t 決定）
+  const fade = Math.min(P(u, 0, 0.35), i === SEGS.length - 1 ? 1 : 1 - P(u, s.len - 0.35, s.len));
+  stage.innerHTML = `<g opacity="${fade.toFixed(3)}">${s.scene(u)}</g>` +
+    txt(1520, 870, `${i + 1} / ${SEGS.length}・${s.grp}・${s.name}`, { a: 'end', c: 't-body', s: 22, f: 'var(--chalk-dim)' });
+  capEl.innerHTML = s.cap; // 字幕只來自本檔 SEGS（作者撰寫、只含 <b>）
+  return true;
+};
+window.ready = Promise.all([document.fonts ? document.fonts.ready.catch(() => null) : null]);
+
+// ===================== 播放器外殼（只呼叫 seek）=====================
+document.title = META.title;
+document.getElementById('title').textContent = META.title;
+document.getElementById('subtitle').textContent = META.subtitle;
+document.getElementById('note').textContent = META.note;
+stage.setAttribute('aria-label', META.ariaLabel);
+const works = document.getElementById('works');
+if (!META.works.length) document.querySelector('.works').hidden = true;
+for (const [label, desc, href] of META.works) {
+  const li = document.createElement('li'), a = document.createElement('a'), sp = document.createElement('span');
+  a.href = href; a.textContent = label; a.target = '_blank'; a.rel = 'noopener'; sp.textContent = desc;
+  li.append(a, sp); works.append(li);
+}
+const playBtn = document.getElementById('play'), scrub = document.getElementById('scrub'), timeEl = document.getElementById('time');
+scrub.max = window.DURATION;
+// 分段刻度：每段分界一條細線（段落起點／總長）；刻度只畫在 #seekMarks，不影響 range 本身
+const playerMarks = document.getElementById('seekMarks');
+SEGS.forEach((s, i) => { if (i > 0) { const d = document.createElement('i'); d.style.left = (s.a / window.DURATION * 100) + '%'; playerMarks.append(d); } });
+// 進度條列收合：預設收起；只有獨立播放（非 embed）才讀寫 localStorage 的 UI 狀態，embed 一律不碰；不可用時只留在記憶體
+const playerEmbed = document.documentElement.classList.contains('embed');
+const playerUiGet = (k) => { if (playerEmbed) return false; try { return localStorage.getItem(k) === '1'; } catch { return false; } };
+const playerUiSet = (k, v) => { if (playerEmbed) return; try { localStorage.setItem(k, v ? '1' : '0'); } catch { /* 不可用時只留在記憶體 */ } };
+let playerSeekOpen = playerUiGet('anim.ui.seek');
+const playerToggle = document.getElementById('toggleSeek'), playerSeekRow = document.getElementById('seekrow');
+function playerApplyUi() {
+  playerSeekRow.hidden = !playerSeekOpen;
+  playerToggle.setAttribute('aria-expanded', String(playerSeekOpen));
+  playerToggle.textContent = playerSeekOpen ? '進度條 ▾' : '進度條 ▸';
+}
+playerToggle.onclick = () => { playerSeekOpen = !playerSeekOpen; playerUiSet('anim.ui.seek', playerSeekOpen); playerApplyUi(); };
+playerApplyUi();
+// ===== 標註工具（手寫筆跡＋文字；以段落為單位、只存在記憶體、不送網路）=====
+// 與研習平台頁同一套操作：畫筆、文字、5 色色票、收回上一筆、清除本段標註；「標註工具 ▸／▾」可收合（預設收起，鍵 anim.ui.ink）。
+// ?embed=1 完全不啟用（研習平台自己有標註）。座標一律存 0–1 的相對位置，舞台縮放或長寬比改變時筆跡仍落在同一處。
+(() => {
+  if (document.documentElement.classList.contains('embed')) return;
+  const stageEl = document.getElementById('stage') || document.getElementById('c');
+  const ctl = document.querySelector('.controls') || document.getElementById('bar');
+  if (!stageEl || !ctl || typeof window.seek !== 'function') return;
+  const COLORS = ['#efe9d8', '#f2c14e', '#e8875b', '#7fb6d9', '#8fd18a'];
+  const ends = typeof SEGS !== 'undefined' ? SEGS.map((s) => s.b) : TIMING.map((s) => s.end);
+  const segOf = (t) => { for (let i = 0; i < ends.length; i++) if (t < ends[i]) return i; return ends.length - 1; };
+  const uiGet = () => { try { return localStorage.getItem('anim.ui.ink') === '1'; } catch { return false; } };
+  const uiSet = (v) => { try { localStorage.setItem('anim.ui.ink', v ? '1' : '0'); } catch { /* 不可用時只留在記憶體 */ } };
+  const mk = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
+  const store = new Map(); // 段落索引 → [{k:'s',color,pts} | {k:'l',x,y,text,color}]（依畫下順序）
+  const items = (i) => { let a = store.get(i); if (!a) store.set(i, (a = [])); return a; };
+  let seg = 0, tool = null, penColor = COLORS[1], drawing = null, labelAt = null, open = uiGet();
+
+  // 標註層：有 .board 就掛在木框內（與 SVG 同尺寸）；沒有（如純 canvas 舞台）就掛在舞台父層並追蹤舞台矩形
+  const board = stageEl.closest('.board'), host = board || stageEl.parentElement;
+  if (!board) host.style.position = 'relative';
+  const layer = mk('div', 'annoLayer'), cv = mk('canvas'), labels = mk('div', 'annoLabels'), inp = mk('input', 'annoInput');
+  cv.setAttribute('aria-label', '標註區');
+  inp.type = 'text'; inp.maxLength = 60; inp.hidden = true; inp.placeholder = '輸入文字，按 Enter 放上；Esc 取消'; inp.setAttribute('aria-label', '文字標註');
+  layer.append(cv, labels, inp); host.append(layer);
+  const ctx = cv.getContext('2d');
+
+  // 工具列（控制列第三列）與切換鈕
+  const toggle = mk('button', '', '標註工具 ▸'), row = mk('div', 'annoRow');
+  toggle.id = 'toggleInk'; toggle.type = 'button'; toggle.setAttribute('aria-controls', 'annoTools'); toggle.setAttribute('aria-expanded', 'false');
+  row.id = 'annoTools'; row.hidden = true;
+  const penBtn = mk('button', '', '畫筆'), textBtn = mk('button', '', '文字'), sw = mk('span', 'annoSwatches'), undoBtn = mk('button', '', '收回上一筆'), clearBtn = mk('button', '', '清除本段標註');
+  for (const b of [penBtn, textBtn, undoBtn, clearBtn]) b.type = 'button';
+  penBtn.setAttribute('aria-pressed', 'false'); textBtn.setAttribute('aria-pressed', 'false');
+  const swBtns = COLORS.map((c, i) => {
+    const b = mk('button', 'annoSwatch'); b.type = 'button'; b.style.background = c; b.setAttribute('aria-label', `顏色 ${i + 1}`); b.setAttribute('aria-pressed', c === penColor ? 'true' : 'false');
+    b.onclick = () => { penColor = c; swBtns.forEach((x) => x.setAttribute('aria-pressed', x === b ? 'true' : 'false')); if (labelAt) { inp.style.color = c; inp.focus(); } else if (!tool) setTool('pen'); };
+    sw.append(b); return b;
+  });
+  row.append(penBtn, textBtn, sw, undoBtn, clearBtn);
+  const seekToggle = document.getElementById('toggleSeek');
+  if (seekToggle && seekToggle.parentNode === ctl) seekToggle.after(toggle); else ctl.append(toggle);
+  ctl.append(row);
+
+  function fit() {
+    if (!board) { layer.style.inset = 'auto'; Object.assign(layer.style, { left: stageEl.offsetLeft + 'px', top: stageEl.offsetTop + 'px', width: stageEl.offsetWidth + 'px', height: stageEl.offsetHeight + 'px' }); }
+    const w = layer.clientWidth, h = layer.clientHeight, d = window.devicePixelRatio || 1;
+    layer.style.setProperty('--u', (w / 1600) + 'px');
+    cv.width = Math.max(1, Math.round(w * d)); cv.height = Math.max(1, Math.round(h * d));
+    redraw();
+  }
+  function strokePath(s) {
+    const p = s.pts, W = cv.width, H = cv.height, d = W / (layer.clientWidth || W);
+    if (p.length < 4) return;
+    ctx.strokeStyle = s.color; ctx.lineWidth = Math.max(2 * d, 5 * W / 1600); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    ctx.beginPath(); ctx.moveTo(p[0] * W, p[1] * H);
+    for (let i = 2; i < p.length; i += 2) ctx.lineTo(p[i] * W, p[i + 1] * H);
+    ctx.stroke();
+  }
+  function redraw() {
+    ctx.clearRect(0, 0, cv.width, cv.height);
+    for (const it of items(seg)) if (it.k === 's') strokePath(it);
+    if (drawing && drawing.seg === seg) strokePath(drawing);
+  }
+  function renderLabels() {
+    labels.replaceChildren(...items(seg).filter((i) => i.k === 'l').map((l) => {
+      const d = mk('div', 'annoLabel', l.text);
+      d.style.left = (l.x * 100) + '%'; d.style.top = (l.y * 100) + '%'; d.style.color = l.color; d.style.borderColor = l.color;
+      return d;
+    }));
+  }
+  function setTool(t) {
+    tool = t;
+    penBtn.setAttribute('aria-pressed', t === 'pen' ? 'true' : 'false');
+    textBtn.setAttribute('aria-pressed', t === 'text' ? 'true' : 'false');
+    cv.classList.toggle('on', !!t); cv.classList.toggle('text-mode', t === 'text');
+    if (t !== 'text') closeInput();
+  }
+  function openInput(x, y) {
+    labelAt = { x, y, seg };
+    inp.value = ''; inp.style.left = (Math.min(x, 0.62) * 100) + '%'; inp.style.top = (Math.max(0.05, Math.min(y, 0.95)) * 100) + '%'; inp.style.color = penColor;
+    inp.hidden = false; requestAnimationFrame(() => inp.focus());
+  }
+  function closeInput() { inp.hidden = true; labelAt = null; }
+  function norm(e) {
+    const r = cv.getBoundingClientRect();
+    return [Math.round(Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)) * 10000) / 10000, Math.round(Math.max(0, Math.min(1, (e.clientY - r.top) / r.height)) * 10000) / 10000];
+  }
+  function endStroke() {
+    if (!drawing) return;
+    const s = drawing; drawing = null;
+    if (s.pts.length === 2) s.pts.push(s.pts[0] + 1 / 1600, s.pts[1] + 1 / 900); // 點一下也留下一個點
+    items(s.seg).push(s);
+    if (s.seg === seg) redraw();
+  }
+  cv.addEventListener('pointerdown', (e) => {
+    if (!tool) return;
+    e.preventDefault();
+    const [x, y] = norm(e);
+    if (tool === 'text') { openInput(x, y); return; }
+    cv.setPointerCapture(e.pointerId);
+    drawing = { k: 's', seg, color: penColor, pts: [x, y] };
+  });
+  cv.addEventListener('pointermove', (e) => {
+    if (!drawing) return;
+    const [x, y] = norm(e), p = drawing.pts, r = cv.getBoundingClientRect();
+    if (Math.hypot((x - p[p.length - 2]) * r.width, (y - p[p.length - 1]) * r.height) < 3 || p.length >= 800) return;
+    p.push(x, y); redraw();
+  });
+  cv.addEventListener('pointerup', endStroke);
+  cv.addEventListener('pointercancel', endStroke);
+  cv.addEventListener('click', (e) => e.stopPropagation()); // 全螢幕「點畫面播放／暫停」不被標註動作觸發
+  // 文字輸入：所有按鍵都不往上送，空白鍵、方向鍵、F 不會觸發播放器快捷鍵
+  inp.addEventListener('keydown', (e) => {
+    e.stopPropagation();
+    if (e.key === 'Enter' && !e.isComposing) {
+      e.preventDefault();
+      const text = inp.value.trim();
+      if (text && labelAt) { items(labelAt.seg).push({ k: 'l', x: labelAt.x, y: labelAt.y, text, color: penColor }); if (labelAt.seg === seg) renderLabels(); }
+      closeInput();
+    } else if (e.key === 'Escape') closeInput();
+  });
+  inp.addEventListener('keyup', (e) => e.stopPropagation());
+  inp.addEventListener('blur', (e) => { if (e.relatedTarget && row.contains(e.relatedTarget)) return; closeInput(); }); // 點色票／按鈕時保留輸入，點別處就取消
+  penBtn.onclick = () => setTool(tool === 'pen' ? null : 'pen');
+  textBtn.onclick = () => setTool(tool === 'text' ? null : 'text');
+  undoBtn.onclick = () => { if (items(seg).pop()) { redraw(); renderLabels(); } };
+  clearBtn.onclick = () => { if (items(seg).length && confirm('清除本段所有筆跡與文字標註？')) { items(seg).length = 0; redraw(); renderLabels(); } };
+  function applyUi() {
+    row.hidden = !open;
+    toggle.setAttribute('aria-expanded', String(open));
+    toggle.textContent = open ? '標註工具 ▾' : '標註工具 ▸';
+    if (!open) setTool(null);
+  }
+  toggle.onclick = () => { open = !open; uiSet(open); applyUi(); };
+  // 全螢幕下不放工具列；進入全螢幕時關閉畫筆，筆跡仍顯示（標註層在全螢幕元素內）
+  document.addEventListener('fullscreenchange', () => { if (document.fullscreenElement) setTool(null); });
+  // 換段時顯示該段的標註：包住 seek，不改變 seek 的畫面與回傳值
+  const baseSeek = window.seek;
+  window.seek = async function (t) {
+    const r = await baseSeek.call(this, t);
+    const i = segOf(Number(t) || 0);
+    if (i !== seg) { seg = i; closeInput(); redraw(); renderLabels(); }
+    return r;
+  };
+  new ResizeObserver(fit).observe(board || stageEl);
+  applyUi(); fit();
+})();
+let cur = 0, playing = false, last = 0;
+const chap = document.getElementById('chapters');
+const btns = SEGS.map((s, i) => {
+  const li = document.createElement('li'), b = document.createElement('button');
+  b.type = 'button'; b.textContent = `${i + 1}・${s.name}`; b.onclick = () => { playerPause(); playerShow(s.a); };
+  li.append(b); chap.append(li); return b;
+});
+function playerShow(t) {
+  cur = clamp(t, 0, window.DURATION); scrub.value = cur;
+  timeEl.textContent = `${cur.toFixed(1)} / ${window.DURATION.toFixed(1)}`;
+  window.seek(cur);
+  const i = segIndex(cur); btns.forEach((b, j) => b.setAttribute('aria-current', j === i ? 'true' : 'false'));
+}
+function playerTick(now) { if (!playing) return; cur += (now - last) / 1000; last = now; if (cur >= window.DURATION) { cur = window.DURATION; playerPause(); } playerShow(cur); if (playing) requestAnimationFrame(playerTick); }
+function playerPlay() { if (cur >= window.DURATION - 0.05) cur = 0; playing = true; playBtn.textContent = '暫停'; last = performance.now(); requestAnimationFrame(playerTick); }
+function playerPause() { playing = false; playBtn.textContent = '播放'; }
+playBtn.onclick = () => (playing ? playerPause() : playerPlay());
+scrub.oninput = () => { playerPause(); playerShow(Number(scrub.value)); };
+document.getElementById('prev').onclick = () => { playerPause(); playerShow(SEGS[segIndex(cur - 0.6)].a); };
+document.getElementById('next').onclick = () => { playerPause(); const i = segIndex(cur) + 1; playerShow(i < SEGS.length ? SEGS[i].a : window.DURATION); };
+document.getElementById('fs').onclick = () => { const th = document.getElementById('theater'); document.fullscreenElement ? document.exitFullscreen() : th.requestFullscreen?.(); };
+addEventListener('keydown', (e) => {
+  if (document.documentElement.classList.contains('embed')) return;
+  if (e.target.closest('input,button')) return;
+  if (e.key === ' ') { e.preventDefault(); playing ? playerPause() : playerPlay(); }
+  else if (e.key === 'ArrowRight') document.getElementById('next').click();
+  else if (e.key === 'ArrowLeft') document.getElementById('prev').click();
+  else if (e.key === 'f' || e.key === 'F') document.getElementById('fs').click();
+});
+window.ready.then(() => playerShow(cur));
+// 研習平台嵌入契約（postMessage 握手，鍵名 ptt 為相容用）：被嵌入時才啟用
+addEventListener('message', (e) => {
+  if (e.source !== window.parent || window.parent === window) return;
+  const m = e.data;
+  if (!m || m.ptt !== 1 || m.type !== 'seek' || typeof m.t !== 'number' || !Number.isFinite(m.t)) return;
+  window.seek(m.t);
+});
+if (window.parent !== window) window.ready.then(() => parent.postMessage({ ptt: 1, type: 'ready', duration: window.DURATION }, '*'));
+</script>
+</html>
