@@ -88,7 +88,7 @@
 | 5 | [Colab 模型實驗室＋Harness² 架構](https://bai-collab.github.io/llm_teach/animations/colab-harness2-arch/)：本機遙控雲端、批次索引、A100 對 Opus 評測結果 | 動畫 150 秒 |
 | 6 | [三家模型怎麼一起找漏洞？](https://bai-collab.github.io/llm_teach/animations/tri-family-swarm/)：組內紅藍、組間只對相反點、並列統整交人裁決；附 [技能原文](skills/tri-family-conjecture-swarm/SKILL.md) | 動畫 136 秒 |
 | 7 | [只輸出機率的 AI 怎麼做選擇題？](https://bai-collab.github.io/llm_teach/animations/typed-decision-heads/)：先看一般 LLM 架構，再看論文改了哪四處——輸入排法、上鎖加小外掛、新接讀出頭、校準 | 動畫 204 秒 |
-| 8 | [不用大模型，也能幫對話貼標籤？](https://bai-collab.github.io/llm_teach/animations/autocode-training/)：一個小分類器怎麼訓練——以學生為單位分折、字組特徵、選強度與門檻的兩條同分規則、五折合併評估；播放區下方附重做規格 | 動畫 160 秒（剪紙風） |
+| 8 | [不用大模型，也能幫對話貼標籤？](https://bai-collab.github.io/llm_teach/animations/autocode-training/)：三種做法——人寫線索也寫分量、人寫線索讓資料學分量、線索與分量都交給資料；以學生為單位分折、選強度與門檻的兩條同分規則、五折合併評估；播放區下方附重做規格 | 動畫 202 秒（剪紙風） |
 
 **課堂提問**：如果要寫一個 hook 擋住你最怕 AI 犯的錯，你會擋什麼？
 
