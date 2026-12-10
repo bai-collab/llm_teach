@@ -156,6 +156,7 @@ html.embed .spec{display:none}
   <section class="spec" aria-labelledby="spec-h">
   <h2 id="spec-h">重做規格（給想照著重做的人或 AI）</h2>
   <p class="spec-intro">這裡只有規則，沒有資料；研究資料不公開。合成資料與它的分折表之後另外提供；用不同程式語言重寫時，亂數打散的結果不會一樣，所以要以附上的分折表為準。</p>
+  <p class="spec-intro">動畫裡說的「疊」就是這裡的「折」；「正式考題」是外層留出來測試的那一折，「模擬考」是訓練折內輪流留出來驗證的那一折。</p>
   <h3>三種做法（各自適用的標籤）</h3>
   <ul class="three">
     <li><b>做法一：手寫權重（不訓練）。</b>AF-WHY。</li>
@@ -235,9 +236,9 @@ html.embed .spec{display:none}
 // 段落、秒數、字幕只寫在 timing.json；畫面只由段內時間 u 決定。本檔的輔助名稱一律以 ac 開頭，避免與範本重名。
 const META = {
   title: '不用大模型，也能幫對話貼標籤？一個小分類器怎麼訓練',
-  subtitle: '15 段・約 3 分 22 秒・可停在任一段解說；播放區下方有「重做規格」',
-  ariaLabel: '剪紙風教學動畫：貼標籤有三種做法（做法一人寫線索也寫分量、做法二人寫線索資料學分量、做法三線索與分量都交給資料）；先說明手上有 2,602 個對話回合、標籤來自另一個 AI 而不是人工；每回合有學生話、導師回覆與上一則導師回覆三段文字（例句為自編）；以學生為單位分成 5 折；把句子剪成一到三個字的字組並各段各剪各的；常見字組分量輕、少見的重；三種輸入組合；做法二、三替每個要訓練的標籤各訓練一個邏輯迴歸（強度 C 候選：做法三 5 個、做法二 8 個）；在訓練折裡輪流留一折選 C，同分取較小的 C；門檻取 F1 最大切點與下一個分數的中點，同分取較高的門檻；五折合併後 κ 至少 0.6 且 F1 至少 0.7 才算過；28 個標籤有 11 個過關；最後其餘 10 個要訓練的標籤用全部回合重訓成最終模型（手寫權重的 AF-WHY 不訓練），只當編碼建議，由人確認。',
-  note: '內容整理自一項師生對話自動編碼可行性比對的報告與程式（研究資料不公開）；畫面只由時間決定。畫面中的例句為自編、非研究資料（第 2、5、7 段）；三條路、線索卡、撕掉的手寫分數紙片、紙盒、紙人、剪刀、天平、切刀、紙柱、紙秤是比喻；第 3、8、10、11、12 段的疊高、分量、柱高與分數位置，以及第 6 段學到的分量為示意；第 5 段與第 6 段的線索卡是把手寫規則的正則寫成白話。鍵盤：空白鍵播放／暫停，左右方向鍵切換段落，F 鍵全螢幕。',
+  subtitle: '15 段・約 3 分 25 秒・可停在任一段解說；播放區下方有「重做規格」',
+  ariaLabel: '剪紙風教學動畫：貼標籤有三種做法（做法一人寫線索也寫分量、做法二人寫線索資料學分量、做法三線索與分量都交給資料）；先說明手上有 2,602 個對話回合、標籤來自另一個 AI 而不是人工；每回合有學生話、導師回覆與上一則導師回覆三段文字（例句為自編）；把資料分成 5 疊（術語叫折），同一位學生的回合都放同一疊；把句子剪成一到三個字的字組並各段各剪各的；常見字組分量輕、少見的重；三種輸入組合；做法二、三替每個要訓練的標籤各訓練一個邏輯迴歸（強度 C 候選：做法三 5 個、做法二 8 個）；第 5 疊當正式考題先收起來，剩下 4 疊輪流當模擬考並逐輪列出（每輪用另外三疊訓練、考當輪那一疊），挑模擬考錯最少的 C，一樣就選小的 C；在模擬考的分數上取 F1 最大切點與下一個分數的中點，同分取較高的門檻，再用 4 疊全部重新訓練；五疊輪流當正式考題、成績合起來算後 κ 至少 0.6 且 F1 至少 0.7 才算過；28 個標籤有 11 個過關；最後其餘 10 個要訓練的標籤用全部回合重訓成最終模型（手寫權重的 AF-WHY 不訓練），只當編碼建議，由人確認。',
+  note: '內容整理自一項師生對話自動編碼可行性比對的報告與程式（研究資料不公開）；畫面只由時間決定。畫面中的例句為自編、非研究資料（第 2、5、7 段）；三條路、線索卡、撕掉的手寫分數紙片、紙盒、紙人、剪刀、天平、切刀、紙柱、紙秤、正式考題、模擬考是比喻；第 3、8、10、11、12 段（第 11 段為模擬考的柱高）的疊高、分量、柱高與分數位置，以及第 6 段學到的分量為示意；第 5 段與第 6 段的線索卡是把手寫規則的正則寫成白話。鍵盤：空白鍵播放／暫停，左右方向鍵切換段落，F 鍵全螢幕。',
   works: [],
 };
 
@@ -409,7 +410,7 @@ function s3(u) {
     g += `<g opacity="${bk.toFixed(3)}" transform="translate(0 ${acf((1 - bk) * (30 + j * 14))})">` +
       (sh2 > 1 ? `<path d="${acRR(x + 12, top - sh2, W - 24, sh2 + 14, 3)}" fill="${AC.cream}" stroke="${AC.dim}" stroke-width="2"/>` + acLine(`M${acf(x + 22)} ${acf(top - sh2 / 2)}H${acf(x + W - 22)}`, AC.dim, 3, 0.3) : '') +
       acPaper(x, top, W, H, AC.kraft, 400 + j, sh, 2) + `<path d="${acRR(x - 6, top - 8, W + 12, 14, 5)}" fill="#b2a860"/>` +
-      acT(b.cx, top + 32, `折 ${j + 1}`, { a: 'middle', s: 24, w: 1, f: AC.ink, o: 1 }) +
+      acT(b.cx, top + 32, `第 ${j + 1} 疊`, { a: 'middle', s: 24, w: 1, f: AC.ink, o: 1 }) +
       acT(b.cx, top + H - 14, String(AC3_NUM[j]), { a: 'middle', s: 34, w: 1, f: AC.brick, o: done }) + '</g>';
   }
   // 紙人排隊、輪流走向目前最少的那一疊
@@ -422,6 +423,8 @@ function s3(u) {
   });
   g += acT(90, 252, '排隊：回合數多的在前', { s: 26, w: 1, f: AC.teal, o: acK(u, 0.8, 0.5) * (1 - acK(u, 10.2, 0.4)) });
   g += acT(1100, 252, '放進目前最少的那一疊', { s: 26, w: 1, f: AC.teal, o: acK(u, 2.0, 0.5) * (1 - acK(u, 10.2, 0.4)) });
+  const nk = acK(u, 0.6, 0.6);
+  g += acCard(700, 212, 340, 48, { fill: AC.note1, seed: 331, op: nk, dy: (1 - nk) * 20, f: 'acShA' }, acT(870, 246, '疊，術語叫「折」', { a: 'middle', s: 26, w: 1, f: AC.brick }));
   const cd = acK(u, 11.4, 0.7);
   g += acCard(90, 782, 640, 58, { fill: AC.cream, seed: 330, op: cd, dy: (1 - cd) * 40, rot: -0.5 }, acT(410, 822, '同一位學生的回合只會在同一疊', { a: 'middle', s: 30, w: 1 }));
   return acScene(u, 3, '資料', '同一位學生放同一疊', g, '紙人與疊高為示意');
@@ -673,45 +676,58 @@ function s10(u) {
   return acScene(u, 10, '訓練', '每個標籤一個天平', g, '比喻・示意');
 }
 
-// ===================== 第 11 段：訓練折裡再輪流留一折（F14）=====================
+// ===================== 第 11 段：四疊輪流當模擬考，挑出強度 C（F14）=====================
 function acClip(x, y, op) {
   if (op <= 0.001) return '';
   return `<g opacity="${Math.round(op * 1000) / 1000}" transform="translate(${acf(x)} ${acf(y)})" filter="url(#acShA)"><path d="M-30 0H30V36H-30Z" fill="${AC.ink}"/><path d="M-22 0V-30Q-22 -42 0 -42Q22 -42 22 -30V0" fill="none" stroke="#a9a08f" stroke-width="7"/><path d="M-20 36H20V46H-20Z" fill="${AC.brick}"/></g>`;
 }
 function s11(u) {
   let g = '';
-  const bx = [130, 470, 810, 1150], seg = 330, strY = 390;
-  const bk = acK(u, 0.3, 0.8);
-  // 合併帶
-  g += `<g opacity="${bk.toFixed(3)}">${acPaper(bx[0], strY, 4 * seg - 10, 60, AC.cream, 800, 'acShMid', 2)}</g>`;
-  for (let r = 0; r < 4; r++) {
-    const tr = 1.0 + r * 1.75, ph = u < tr ? 0 : u < tr + 0.5 ? Math.PI * P(u, tr, tr + 0.5) : u < tr + 1.2 ? Math.PI : Math.PI + Math.PI * P(u, tr + 1.2, tr + 1.7);
-    const sx = Math.abs(Math.cos(ph)), back = Math.cos(ph) < 0 && ph > 0 && ph < 2 * Math.PI, bcx = bx[r] + 150;
-    const bop = bk;
-    g += `<g opacity="${bop.toFixed(3)}" transform="translate(${bcx} 0) scale(${Math.max(sx, 0.02).toFixed(3)} 1) translate(${-bcx} 0)">${acPaper(bx[r], 215, 300, 110, back ? AC.brick : AC.teal, 810 + r, 'acShMid', 2)}${acT(bcx, 282, back ? '驗證' : '訓練折', { a: 'middle', s: 38, w: 1, f: AC.cream })}</g>`;
-    // 分數落進合併帶
-    const dp = ease(P(u, tr + 0.7, tr + 1.2));
-    if (dp > 0) g += acCard(bx[r] + 4, lerp(330, strY + 2, dp), seg - 18, 56, { fill: [AC.note1, AC.note2, AC.note3, AC.note1][r], seed: 820 + r, op: 1, f: dp < 1 ? 'acShA' : '' }, '');
-  }
-  g += acT(bx[0] + 2 * seg - 5, strY + 42, '折外分數合併', { a: 'middle', s: 32, w: 1, f: AC.ink, o: acK(u, 8.0, 0.5) });
-  // 五個 C 候選的 log-loss 柱
-  const ck = acK(u, 8.4, 0.6), hs = [190, 140, 80, 120, 165], cl = ['0.1', '1', '10', '100', '1000'], base = 770;
-  g += acT(90, 495, 'log-loss', { s: 28, w: 1, f: AC.teal, o: ck });
-  hs.forEach((h, i) => {
-    const cx = 200 + i * 170, k = acK(u, 8.5 + i * 0.15, 0.6);
-    g += `<g opacity="${ck.toFixed(3)}">${k > 0 ? `<g filter="url(#acShMid)"><path d="${acRR(cx - 45, base - h * k, 90, h * k, 6)}" fill="${i === 2 ? AC.teal : AC.blue}"/></g>` : ''}${acT(cx, base + 40, cl[i], { a: 'middle', s: 30, w: 1, b: 1, o: 1 })}</g>`;
+  // ---- 左：五疊、第 5 疊當正式考題、四輪模擬考清單 ----
+  const k0 = acK(u, 0.3, 0.6);
+  g += acT(80, 266, '全部資料分成 5 疊：', { s: 26, w: 1, f: AC.teal, o: k0 });
+  const sx = [400, 480, 560, 640, 720];
+  const mv = ease(P(u, 1.8, 2.6)), tagk = acK(u, 1.6, 0.6);
+  sx.forEach((x0, i) => {
+    const k = acK(u, 0.4 + i * 0.15, 0.5), last = i === 4;
+    const x = last ? lerp(x0, 930, mv) : x0, op = k * (last ? 1 - 0.5 * mv : 1);
+    g += acCard(x - 32, 230, 64, 60, { fill: AC.cream, seed: 800 + i, op, dy: (1 - k) * 30, f: 'acShA' }, `<path d="${acRR(x - 26, 224, 52, 8, 3)}" fill="${AC.note1}"/>` + acT(x, 272, String(i + 1), { a: 'middle', s: 30, w: 1, f: AC.teal }));
   });
-  const cp = ease(P(u, 9.8, 10.5));
-  g += acClip(200 + 2 * 170, lerp(base - 80 - 160, base - 80 - 44, cp), acK(u, 9.7, 0.3));
-  // 同分示範
-  const dk = acK(u, 11.3, 0.7);
-  g += (dk > 0 ? acLine('M958 520V800', AC.dim, 4, 0.5 * dk, '12 10') : '') + acT(1010, 510, '再演一次', { s: 26, w: 1, f: AC.dim, o: dk });
-  [1010, 1130].forEach((cx, i) => { g += `<g opacity="${dk.toFixed(3)}">${acPaper(cx - 38, base - 120 * dk, 76, 120 * dk, AC.blue, 830 + i, 'acShMid', 1.5)}${acT(cx, base + 38, i ? 'C 大' : 'C 小', { a: 'middle', s: 28, w: 1, o: 1 })}</g>`; });
-  const jp = ease(P(u, 12.3, 12.9));
-  g += acClip(lerp(1120, 1010, jp), lerp(base - 120 - 70, base - 120 - 44, jp) - Math.sin(Math.PI * jp) * 40, acK(u, 11.9, 0.3));
-  const tk = acK(u, 12.9, 0.7);
-  g += acCard(1240, 640, 290, 70, { fill: AC.cream, seed: 840, op: tk, dy: (1 - tk) * 30, rot: 0.8 }, acT(1385, 686, '同分取較小的 C', { a: 'middle', s: 30, w: 1, f: AC.brick }));
-  return acScene(u, 11, '訓練', '訓練折裡再輪流留一折', g, '柱高為示意');
+  g += acCard(790, 302, 250, 46, { fill: AC.note2, seed: 810, op: tagk, dy: (1 - tagk) * 20, f: 'acShA' }, acT(915, 335, '正式考題・先收起來', { a: 'middle', s: 24, w: 1, f: AC.brick }));
+  const bk = acK(u, 2.2, 0.6);
+  if (bk > 0) g += `<path d="M368 306V318H672V306" fill="none" stroke="${AC.teal}" stroke-width="4" opacity="${bk.toFixed(3)}"/>` + acT(520, 346, '剩下訓練用的 4 疊', { a: 'middle', s: 26, w: 1, f: AC.teal, o: bk });
+  for (let r = 0; r < 4; r++) {
+    const t0 = 2.6 + r * 1.7, y = 372 + r * 90, k = acK(u, t0, 0.5), k2 = acK(u, t0 + 0.6, 0.5);
+    g += `<g opacity="${k.toFixed(3)}" transform="translate(0 ${acf((1 - k) * 24)})">${acPaper(70, y, 920, 78, r % 2 ? AC.note1 : AC.cream, 820 + r, 'acShA', 1.5)}${acT(90, y + 48, `模擬考第 ${r + 1} 輪`, { s: 26, w: 1, f: AC.ink })}`;
+    for (let j = 0; j < 4; j++) {
+      const test = j === r;
+      g += `<path d="${acRR(310 + j * 78, y + 7, 70, 64, 8)}" fill="${test ? AC.brick : AC.teal}"/>` + acT(345 + j * 78, y + 35, String(j + 1), { a: 'middle', s: 26, w: 1, f: AC.cream, b: 1 }) + acT(345 + j * 78, y + 62, test ? '考' : '訓練', { a: 'middle', s: 22, w: 1, f: AC.cream, b: 1 });
+    }
+    const tr = [1, 2, 3, 4].filter((n) => n !== r + 1).join('、');
+    g += `</g>` + acT(640, y + 48, `用 ${tr} 訓練 → 考 ${r + 1}`, { s: 26, w: 1, f: AC.ink, o: k2 });
+  }
+  const ck = acK(u, 9.6, 0.7);
+  g += acCard(70, 750, 760, 56, { fill: AC.note3, seed: 840, op: ck, dy: (1 - ck) * 30, f: 'acShA' }, acT(450, 788, '每個候選 C 都跑這四輪，成績合起來', { a: 'middle', s: 28, w: 1 }));
+  // ---- 右：五根紙柱（C 候選）、再演一次同高 ----
+  const gone = acK(u, 15.0, 0.5), tk = acK(u, 11.0, 0.6) * (1 - gone), base = 770;
+  g += acT(1000, 262, '模擬考錯多少（log-loss，越矮越好）', { s: 26, w: 1, f: AC.teal, o: tk });
+  const hs = [300, 220, 125, 190, 260], cl = ['0.1', '1', '10', '100', '1000'];
+  hs.forEach((h, i) => {
+    const cx = 1090 + i * 100, k = acK(u, 11.2 + i * 0.2, 0.6);
+    g += `<g opacity="${(1 - gone).toFixed(3)}">${k > 0 ? `<g filter="url(#acShMid)"><path d="${acRR(cx - 32, base - h * k, 64, h * k, 6)}" fill="${i === 2 ? AC.teal : AC.blue}"/></g>` : ''}${acT(cx, base + 38, cl[i], { a: 'middle', s: 28, w: 1, b: 1, o: k })}</g>`;
+  });
+  g += acT(1000, base + 38, 'C', { s: 28, w: 1, f: AC.dim, o: tk });
+  const cp = ease(P(u, 13.2, 13.9)), pk = acK(u, 14.1, 0.6);
+  g += acClip(1290, lerp(base - 125 - 190, base - 125 - 44, cp), acK(u, 13.1, 0.3) * (1 - gone));
+  g += acCard(1215, 440, 150, 46, { fill: AC.cream, seed: 850, op: pk * (1 - gone), dy: (1 - pk) * 20, f: 'acShA' }, acT(1290, 473, '選這個 C', { a: 'middle', s: 26, w: 1, f: AC.brick }));
+  const dk = acK(u, 15.3, 0.6);
+  g += acT(1000, 262, '再演一次：兩根一樣矮', { s: 26, w: 1, f: AC.dim, o: dk });
+  [1180, 1380].forEach((cx, i) => { g += `<g opacity="${dk.toFixed(3)}">${acPaper(cx - 38, base - 170 * dk, 76, 170 * dk, AC.blue, 860 + i, 'acShMid', 1.5)}${acT(cx, base + 38, i ? 'C 大' : 'C 小', { a: 'middle', s: 28, w: 1, o: 1 })}</g>`; });
+  const jp = ease(P(u, 16.2, 16.8));
+  g += acClip(lerp(1380, 1180, jp), lerp(base - 170 - 80, base - 170 - 44, jp) - Math.sin(Math.PI * jp) * 40, acK(u, 15.8, 0.3));
+  const st = acK(u, 16.9, 0.6);
+  g += acCard(1130, 400, 360, 60, { fill: AC.cream, seed: 870, op: st, dy: (1 - st) * 30, rot: 0.6 }, acT(1310, 441, '一樣就選小的 C', { a: 'middle', s: 32, w: 1, f: AC.brick }));
+  return acScene(u, 11, '訓練', '', g, '模擬考是比喻；柱高為示意');
 }
 
 // ===================== 第 12 段：門檻切在兩個分數中間（F15、F16）=====================
@@ -750,13 +766,13 @@ function s12(u) {
   const tk = acK(u, 11.2, 0.6);
   g += acCard(xM - 175, 712, 350, 50, { fill: AC.cream, seed: 940, op: tk, dy: (1 - tk) * 24, f: 'acShA' }, acT(xM, 746, '門檻＝兩個分數的中點', { a: 'middle', s: 28, w: 1, f: AC.teal })) + (tk > 0 ? acLine(`M${acf(xM)} 700V626`, AC.teal, 4, tk) : '');
   const rk = acK(u, 12.0, 0.7);
-  g += acCard(1010, 772, 500, 58, { fill: AC.cream, seed: 950, op: rk, dy: (1 - rk) * 30, rot: -0.4 }, acT(1260, 812, '選好後用整個訓練折重訓', { a: 'middle', s: 30, w: 1 }));
+  g += acCard(1010, 772, 500, 58, { fill: AC.cream, seed: 950, op: rk, dy: (1 - rk) * 30, rot: -0.4 }, acT(1260, 812, '選好後用 4 疊全部重新訓練', { a: 'middle', s: 30, w: 1 }));
   const lk = acK(u, 1.0, 0.6);
   g += acDisc(120, 800, 18, AC.teal, lk) + acT(150, 810, '正例', { s: 28, w: 1, o: lk }) + acDisc(300, 800, 18, AC.brick, lk) + acT(330, 810, '反例', { s: 28, w: 1, o: lk });
   return acScene(u, 12, '訓練', '門檻切在兩個分數中間', g, '分數為示意');
 }
 
-// ===================== 第 13 段：五折合併，兩把尺都要過（F17、F18）=====================
+// ===================== 第 13 段：五疊輪流當正式考題，成績合起來算（F17、F18）=====================
 function acRuler(x, y, w, h, label, op, seed) {
   if (op <= 0.001) return '';
   let t = '';
@@ -771,13 +787,13 @@ function s13(u) {
   for (let r = 0; r < 5; r++) {
     const tr = 1.0 + r * 1.6, on = P(u, tr, tr + 0.3) * (1 - P(u, tr + 1.3, tr + 1.5));
     g += `<g opacity="${bk.toFixed(3)}" transform="translate(0 ${acf((1 - bk) * 40)})">` + acPaper(cxs[r] - 100, 266, 200, 80, tint[r], 1010 + r, 'acShMid', 2) + acPaper(cxs[r] - 100, 258, 200, 80, tint[(r + 2) % 5], 1020 + r, '', 2) +
-      acT(cxs[r], 312, `折 ${r + 1}`, { a: 'middle', s: 32, w: 1 }) + (on > 0.01 ? `<path d="${acRR(cxs[r] - 108, 250, 216, 104, 12)}" fill="none" stroke="${AC.brick}" stroke-width="6" opacity="${on.toFixed(3)}"/>` : '') + '</g>';
+      acT(cxs[r], 312, `第 ${r + 1} 疊`, { a: 'middle', s: 32, w: 1 }) + (on > 0.01 ? `<path d="${acRR(cxs[r] - 108, 250, 216, 104, 12)}" fill="none" stroke="${AC.brick}" stroke-width="6" opacity="${on.toFixed(3)}"/>` : '') + '</g>';
     const dp = ease(P(u, tr + 0.5, tr + 1.1));
     if (dp > 0) g += acCard(150 + r * 260 + 3, lerp(346, strY + 4, dp), 254, 48, { fill: tint[r], seed: 1030 + r, f: dp < 1 ? 'acShA' : '' }, '');
   }
   const lb = ease(P(u, 1.0, 1.4)) * (1 - P(u, 9.0, 9.4)), ri = Math.min(4, Math.max(0, Math.floor((u - 1.0) / 1.6)));
-  g += acT(cxs[ri], 232, '沒看過的那一折', { a: 'middle', s: 26, w: 1, f: AC.brick, o: u < 9.0 ? lb : 0 });
-  g += acT(800, strY + 40, '五折的預測合在一起算', { a: 'middle', s: 30, w: 1, o: acK(u, 9.0, 0.6) });
+  g += acT(cxs[ri], 232, '這一輪的正式考題', { a: 'middle', s: 26, w: 1, f: AC.brick, o: u < 9.0 ? lb : 0 });
+  g += acT(800, strY + 40, '五疊的成績合在一起算', { a: 'middle', s: 30, w: 1, o: acK(u, 9.0, 0.6) });
   const rk1 = acK(u, 9.8, 0.7), rk2 = acK(u, 10.5, 0.7);
   g += acT(150, 546, '判定門檻事先訂好', { s: 26, w: 1, f: AC.dim, o: rk1 });
   g += acRuler(150, 565, 560, 86, 'κ ≥ 0.6', rk1, 1040) + acRuler(890, 565, 560, 86, 'F1 ≥ 0.7', rk2, 1041);
@@ -818,7 +834,7 @@ function s14(u) {
   });
   const c1 = acK(u, 6.4, 0.7), c2 = acK(u, 9.2, 0.7), c3 = acK(u, 10.6, 0.7);
   g += acCard(1180, 230, 350, 165, { fill: AC.cream, seed: 1170, op: c1, dy: (1 - c1) * 40, rot: 0.8, pin: true }, acT(1204, 296, 'AF-WHY（手寫權重）', { s: 26, w: 1, f: AC.teal, b: 1 }) + acT(1204, 346, 'F1 0.960', { s: 38, w: 1 }) + acT(1204, 386, 'κ 0.942', { s: 38, w: 1 }));
-  g += acCard(1180, 420, 350, 112, { fill: AC.note3, seed: 1171, op: c2, dy: (1 - c2) * 40, rot: -0.6 }, acT(1204, 470, '也比過小型編碼器：', { s: 28, w: 1 }) + acT(1204, 512, '0 個標籤需要它', { s: 30, w: 1, f: AC.brick }));
+  g += acCard(1180, 398, 350, 140, { fill: AC.note3, seed: 1171, op: c2, dy: (1 - c2) * 40, rot: -0.6 }, acT(1204, 438, '還試了：小語言模型', { s: 27, w: 1 }) + acT(1204, 474, '會讀不會寫，叫「編碼器」', { s: 22, f: AC.dim }) + acT(1204, 516, '剩下 17 個也沒過關', { s: 29, w: 1, f: AC.brick }));
   g += acCard(1180, 550, 350, 255, { fill: AC.cream, seed: 1172, op: c3, dy: (1 - c3) * 40, rot: 0.5 }, acT(1204, 594, '正式判定 28 個（達標／個數）', { s: 24, w: 1, f: AC.teal, b: 1 }) + acT(1204, 644, '導師碼　6/6', { s: 30, w: 1 }) + acT(1204, 690, '學生 P 碼　3/11', { s: 30, w: 1 }) + acT(1204, 736, '學生 D 碼　2/10', { s: 30, w: 1 }) + acT(1204, 782, '數學作答錯誤　0/1', { s: 30, w: 1 }));
   return acScene(u, 14, '評估', '28 個標籤，11 個過關', g);
 }
@@ -871,7 +887,7 @@ const SEGS = [
   { len: 12, grp: "資料", name: "一回合有三張紙條", scene: s2,
     cap: "每回合有三段文字：<b>學生話</b>、<b>導師回覆</b>、<b>上一則導師回覆</b>；第 1 回合沒有上一則，就留空。（例句為自編）" },
   { len: 14, grp: "資料", name: "同一位學生放同一疊", scene: s3,
-    cap: "以<b>學生</b>為單位分成 5 折：回合數多的先放，每次放進<b>目前最少</b>的那一疊；同一位學生不會跨兩疊。" },
+    cap: "把資料分成 <b>5 疊</b>（術語叫「折」），<b>同一位學生</b>的回合都放同一疊：回合數多的先放，每次放進<b>目前最少</b>的那一疊。" },
   { len: 13, grp: "三種做法", name: "三條路：線索誰定、分量誰定", scene: s4,
     cap: "貼標籤有<b>三種做法</b>，差在線索和分量誰來定：一、人寫線索也寫分量；二、人寫線索、資料學分量；三、<b>都交給資料</b>。" },
   { len: 15, grp: "三種做法", name: "做法一：人寫線索也寫分量", scene: s5,
@@ -886,14 +902,14 @@ const SEGS = [
     cap: "不同標籤看不同的組合：<b>A</b> 只看學生話；<b>B</b> 導師回覆加學生話；<b>C</b> 上一則導師回覆加學生話。" },
   { len: 13, grp: "做法二、三：訓練", name: "要訓練的標籤各一個天平", scene: s10,
     cap: "做法二、三要訓練：每個標籤各一個<b>邏輯迴歸</b>。強度 <b>C</b> 管權重可以放多大；做法三有 5 個候選，做法二有 8 個。" },
-  { len: 15, grp: "做法二、三：訓練", name: "訓練折裡再輪流留一折", scene: s11,
-    cap: "在訓練用的折裡輪流留一折當驗證，把分數合起來，選 <b>log-loss 最小</b>的 C；<b>同分取較小的 C</b>。（柱高為示意）" },
+  { len: 18, grp: "做法二、三：訓練", name: "四疊輪流當模擬考，挑出強度 C", scene: s11,
+    cap: "第 5 疊當正式考題，先收起來。剩下 4 疊輪流當<b>模擬考</b>：每次考一整疊，用另外三疊訓練。哪個 C 錯最少就選它，<b>一樣就選小的</b>。（柱高為示意）" },
   { len: 14, grp: "做法二、三：訓練", name: "門檻切在兩個分數中間", scene: s12,
-    cap: "門檻取 <b>F1 最大</b>的切點和下一個相異分數的<b>中點</b>；<b>同分取較高的門檻</b>。選好後用整個訓練折重訓。（分數為示意）" },
-  { len: 13, grp: "評估", name: "五折合併，兩把尺都要過", scene: s13,
-    cap: "五折各自預測沒看過的那一折，合在一起算：<b>κ ≥ 0.6 且 F1 ≥ 0.7</b> 才算過。導師碼只看 AI 生成回覆的 <b>688 筆</b>。" },
+    cap: "分數多高才貼標籤？在模擬考的分數上找 <b>F1 最高</b>的切法，門檻定在相鄰兩個分數<b>正中間</b>；一樣高取<b>較高的</b>。再用 4 疊全部重新訓練。（分數為示意）" },
+  { len: 13, grp: "評估", name: "五疊輪流當正式考題，成績合起來算", scene: s13,
+    cap: "5 疊輪流當<b>正式考題</b>，考它的模型都沒看過它。成績合起來算：<b>κ ≥ 0.6 且 F1 ≥ 0.7</b> 才算過。導師碼只看 AI 生成回覆的 <b>688 筆</b>。" },
   { len: 14, grp: "評估", name: "28 個標籤，11 個過關", scene: s14,
-    cap: "28 個標籤有 <b>11 個過關</b>：做法一 1 個、做法二 1 個、做法三 9 個；也比過小型編碼器，沒有標籤需要它。" },
+    cap: "28 個標籤有 <b>11 個過關</b>：做法一 1 個、做法二 1 個、做法三 9 個。剩下 17 個，換成會讀不會寫的小語言模型（編碼器）也沒過關。" },
   { len: 14, grp: "成品", name: "最終模型與提醒", scene: s15,
     cap: "最後用<b>全部回合</b>照同樣方式重訓成最終模型（手寫權重那個不用訓練）；它本身沒有另外評估。分數是和 AI 標籤的一致程度，<b>只當編碼建議，要由人確認</b>。" },
 ];
