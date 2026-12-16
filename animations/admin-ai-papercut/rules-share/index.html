@@ -1,0 +1,215 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>用 AI 協助學校行政：我的規則與做法（分享版）</title>
+<meta name="description" content="國小老師用 AI 協助學校行政的規則與做法：工作守則 AGENTS.md、自動提醒 hook、行政技能與經驗筆記、知識庫整理六件事，附請 AI 建立規則檔的指令。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=LXGW+WenKai+TC:wght@400;700&family=Noto+Sans+TC:wght@400;700&display=swap">
+<style>
+/* 和課程首頁同一套黑板外觀；內容是純文字結構，AI 用網址就能讀 */
+:root{
+  --board:#23392f; --board-deep:#1a2b23; --frame:#6e4c31;
+  --chalk:#efe9d8; --chalk-dim:#b6bfb2; --yellow:#f2c14e; --blue:#7fb6d9; --green:#8fd18a;
+  --font-chalk:"LXGW WenKai TC","Kaiti TC","DFKai-SB","BiauKai",serif;
+  --font-body:"Noto Sans TC","Microsoft JhengHei","PingFang TC",sans-serif;
+  color-scheme:dark;
+}
+html,body{background:var(--board-deep);color:var(--chalk)}
+body{margin:0;font-family:var(--font-body);line-height:1.75;padding:28px 16px 48px}
+.board{max-width:880px;margin:0 auto;background:var(--board);border:14px solid var(--frame);border-radius:6px;box-shadow:inset 0 0 60px rgba(0,0,0,.4);padding:28px clamp(18px,4vw,44px);box-sizing:border-box}
+nav.top{max-width:880px;margin:0 auto 12px;font-size:.92rem}
+nav.top a,a{color:var(--yellow)}
+h1{font-family:var(--font-chalk);font-size:clamp(1.9rem,5vw,2.6rem);margin:0;line-height:1.3}
+.sub{margin:4px 0 0;color:var(--chalk-dim);font-size:1.1rem}
+h2{font-family:var(--font-chalk);font-size:1.6rem;color:var(--yellow);margin:2.2em 0 .5em;padding-bottom:4px;border-bottom:2px dashed rgba(242,193,78,.35)}
+h3{font-family:var(--font-chalk);font-size:1.25rem;color:var(--blue);margin:1.5em 0 .4em}
+p,li{max-width:70ch}
+ul,ol{padding-left:1.4em}
+li{margin:.3em 0}
+strong{color:#fff3cf}
+pre{background:rgba(0,0,0,.28);border:1px solid rgba(239,233,216,.18);border-radius:8px;padding:12px 14px;white-space:pre-wrap;word-break:break-word;font-family:Consolas,"Noto Sans TC",monospace;font-size:.95rem;line-height:1.6}
+.note{border-left:4px solid var(--green);background:rgba(143,209,138,.1);padding:10px 14px;border-radius:0 8px 8px 0;margin:14px 0}
+.tw{overflow-x:auto;margin:12px 0}
+table{border-collapse:collapse;width:100%;font-size:.95rem;min-width:520px}
+th,td{border:1px solid rgba(239,233,216,.25);padding:8px 10px;text-align:left;vertical-align:top}
+th{background:rgba(127,182,217,.18);white-space:nowrap}
+.use{border:2px solid var(--yellow);border-radius:12px;padding:14px 18px;margin:22px 0 6px;background:rgba(242,193,78,.08)}
+.use h2{margin:0 0 6px;border:0;font-size:1.35rem}
+.toc{columns:2 240px;font-size:.95rem;margin:10px 0 0}
+footer{max-width:880px;margin:16px auto 0;font-size:.85rem;color:var(--chalk-dim)}
+</style>
+</head>
+<body>
+<nav class="top"><a href="../../../">← 回課程地圖</a>　｜　<a href="../">看動畫：用 AI 處理學校行政</a>　｜　<a href="../ai-admin-rules-share.docx?v=3" download>下載 Word 版</a></nav>
+<main class="board">
+<h1>用 AI 協助學校行政</h1>
+<p class="sub">我的規則與做法（分享版）</p>
+
+<section class="use" aria-labelledby="use-h">
+<h2 id="use-h">老師怎麼用這一頁</h2>
+<p>把下面這段指令複製給 AI（建議用 Claude 桌面版的「程式碼」分頁或 Claude Code，AI 才能直接在你的資料夾存檔）：</p>
+<pre>請讀這個網頁：https://bai-collab.github.io/llm_teach/animations/admin-ai-papercut/rules-share/
+參考第三章的規則、第七章的起步範本和「請 AI 幫你建立 AGENTS.md」那一節，幫我建立我的第一份規則檔 AGENTS.md。
+
+做法：
+1. 先讀完網頁，用 3 句話告訴我你理解的重點。
+2. 一次只問我一個問題，總共不超過 6 題，了解我的職務、常做的工作、哪些動作一定要先問我、檔案放哪、希望你怎麼說話。
+3. 網頁裡的例子是別人的習慣，只當參考，不要直接照抄，要依我的回答來寫。
+4. 規則不超過 8 條，用繁體中文白話寫，每條附一句「為什麼」。
+5. 寫好先給我看，我同意才存檔。存在目前的工作資料夾，檔名 AGENTS.md，再建一個 CLAUDE.md，內容只寫一行 @AGENTS.md。</pre>
+<p>用一般聊天視窗（無法存檔）時，把第 5 點換成：「寫好先給我看，我同意後，把完整內容放在一個區塊裡讓我複製。」</p>
+</section>
+
+<h2 id="s1">一、這份文件在講什麼</h2>
+<p>我用 AI 助理（Claude）處理公文、經費表、雲端資料夾、行事曆這類行政工作。用久了發現：AI 很能幹，但它每次開新對話都會「失憶」，也常常自作主張。所以我替它準備了三層東西，讓它照我的習慣做事、該停的地方會停下來問我。</p>
+<div class="tw"><table><thead><tr><th>層次</th><th>白話比喻</th><th>實際是什麼</th></tr></thead><tbody><tr><td>第一層：工作守則</td><td>給新進同事的「工作須知」</td><td>放在工作資料夾裡的規則檔（CLAUDE.md、AGENTS.md），AI 每次開工會先讀</td></tr><tr><td>第二層：自動提醒</td><td>門口貼的提醒貼紙、出門前的檢查表</td><td>hook：在固定時間點自動執行的小程式，例如每次回覆結束時檢查格式</td></tr><tr><td>第三層：技能與經驗筆記</td><td>標準作業程序（SOP）＋交接筆記</td><td>技能（skill）是寫好的固定流程；經驗筆記記下我糾正過它的事</td></tr></tbody></table></div>
+<aside class="note"><strong>一句話總結：</strong>AI 負責提建議、做粗活；我負責決定、按最後的「送出」。</aside>
+<h2 id="s2">二、整體觀念：誰說了算</h2>
+<p>我的規則裡最重要的一條是決定順序：</p>
+<pre>我的裁決 ＞ 這次任務的特別指示 ＞ 選用的技能 ＞ 預設做法 ＞ AI 自己的建議</pre>
+<ul><li><strong>AI 的建議只是建議。</strong>它可以提方案，但不能把「它覺得好」當成「我同意了」。</li>
+<li><strong>事情分輕重。</strong>小事直接做，大事先給計畫等我點頭（見第三章第 3 條）。</li>
+<li><strong>做錯了要留紀錄。</strong>不是罵它，而是讓下次開新對話的 AI 也知道。</li></ul>
+<h2 id="s3">三、第一層：給 AI 的工作守則</h2>
+<h3>3.1 規則檔是什麼</h3>
+<p>就是一份純文字檔，放在你讓 AI 工作的資料夾最上層。Claude 會自動讀名為 CLAUDE.md 的檔案；其他 AI 工具（例如 Codex）讀 AGENTS.md。我把共同規則寫在 AGENTS.md，CLAUDE.md 只寫一行「請一起讀 AGENTS.md」再補 Claude 專用的做法，這樣換工具也不用重寫。</p>
+<p>規則檔要短。我只在主檔放「最常用的 10 條」，細節分到其他說明檔，主檔寫「細節見某某檔」。太長的規則 AI 反而讀不進去。</p>
+<h3>3.2 我最常用的 10 條（白話版）</h3>
+<div class="tw"><table><thead><tr><th>#</th><th>規則</th><th>為什麼</th><th>行政上的例子</th></tr></thead><tbody><tr><td>1</td><td>一律用繁體中文、白話回答，專有名詞第一次出現附英文</td><td>AI 做到一半常切成英文，看不懂就沒辦法把關</td><td>「已核銷」不要寫成「已 reimbursed」</td></tr><tr><td>2</td><td>給我的檔案路徑寫完整，一個路徑一個框</td><td>我要能直接複製去打開</td><td>給 D:\行政\經費\經費表.xlsx，不是「上一層的經費表」</td></tr><tr><td>3</td><td>不簡單的工作先給計畫，標上燈號：🟢簡單 🟡普通 🔴嚴重</td><td>先看方向對不對，比做完再改省事</td><td>🟢 改檔名可直接做；🟡 整理整學期資料夾要先給計畫</td></tr><tr><td>4</td><td>做不可逆或對外的動作前，一定先停下來問我</td><td>送出去就收不回來</td><td>送出公文、寄信、刪檔、分享連結、付費，最後一步都由我按</td></tr><tr><td>5</td><td>開工前先翻經驗筆記；被我糾正的當下就寫筆記；同一件事被糾正兩次，回頭檢查是不是規則本身有問題</td><td>AI 每次開新對話都會失憶</td><td>上次說過清冊要用範本，這次就不該再自己做一份</td></tr><tr><td>6</td><td>工具說「成功」不等於真的完成，要看到成品</td><td>常見「顯示上傳成功，其實是空檔」</td><td>上傳後要確認雲端真的有檔、打得開、內容對</td></tr><tr><td>7</td><td>交給我的東西整合成一個入口</td><td>我不想照五個步驟拼湊</td><td>一個可以雙擊的檔，或一個指令</td></tr><tr><td>8</td><td>私人資料只放 private 資料夾；要分享的內容先掃描</td><td>避免把姓名、帳號、網址分享出去</td><td>這份文件分享前就掃過一次</td></tr><tr><td>9</td><td>新建、搬移、改名檔案前，先想清楚放哪、叫什麼</td><td>資料夾一亂就找不到</td><td>同一時段的核銷檔集中一個資料夾</td></tr><tr><td>10</td><td>對話太長就建議我開新對話接著做</td><td>對話越長越貴，也越容易忘記前面</td><td>AI 先寫好「接續提示詞」，我貼到新對話</td></tr></tbody></table></div>
+<h3>3.3 不能越過的安全底線</h3>
+<ul><li><strong>誰做的不由自己審。</strong>重要的東西做完，請「另一個不同的 AI 模型」來檢查，不讓同一個 AI 自己改自己的考卷。</li>
+<li><strong>範圍變大、不可逆、對外的動作，一律停下來問我。</strong>例如原本只說整理資料夾，AI 想順便刪掉舊檔，就要先問。</li>
+<li><strong>只關掉自己開的程式。</strong>不可以「看名字像就全部關掉」，以免把我正在用的東西關了。</li>
+<li><strong>不自動安裝軟體、不碰密碼。</strong>帳號密碼、驗證碼一律我自己輸入。</li>
+<li><strong>先證據、後下結論。</strong>工具出錯時，不能沒有證據就說「你沒登入，請重新登入」，要先查清楚是哪裡出錯。</li></ul>
+<h2 id="s4">四、第二層：自動提醒（hook）</h2>
+<h3>4.1 hook 是什麼</h3>
+<p>規則檔是「寫給 AI 看」，但 AI 有時還是會忘。hook 是在固定時間點「一定會執行」的小程式，像門口的提醒貼紙。可以掛的時間點有：</p>
+<div class="tw"><table><thead><tr><th>時間點</th><th>白話</th></tr></thead><tbody><tr><td>送出問題時（UserPromptSubmit）</td><td>我按下送出，AI 開始想之前</td></tr><tr><td>用工具前（PreToolUse）</td><td>AI 要執行某個動作之前，可以擋下來</td></tr><tr><td>用工具後（PostToolUse）</td><td>AI 做完一個動作之後，可以補一句提醒</td></tr><tr><td>回合結束時（Stop）</td><td>AI 準備回覆我之前，最後檢查一次</td></tr><tr><td>對話開始或重整時（SessionStart）</td><td>新開對話、對話被壓縮時</td></tr></tbody></table></div>
+<h3>4.2 我目前用的 hook</h3>
+<div class="tw"><table><thead><tr><th>名稱（檔名）</th><th>時間點</th><th>做什麼</th><th>類型</th></tr></thead><tbody><tr><td>開工注入教訓（inject-lessons）</td><td>送出問題時</td><td>依我這次問的內容，自動找出過去相關的經驗筆記，塞給 AI 參考</td><td>提醒</td></tr><tr><td>提交前把關（git-commit-guard）</td><td>用工具前</td><td>AI 要存版本時，檢查是不是會把別人還沒整理好的修改一起存進去</td><td>會擋下</td></tr><tr><td>外派提醒（dispatch-nudge）</td><td>用工具後</td><td>AI 自己讀了一大堆資料時，提醒它把粗活交給較便宜的助手，自己只驗收</td><td>提醒</td></tr><tr><td>報告格式檢查（md-delivery-check）</td><td>用工具後</td><td>AI 寫給我看的報告，檢查表格好不好讀、結論有沒有附出處</td><td>提醒</td></tr><tr><td>教訓整理提醒（lesson-review-stop）</td><td>回合結束時</td><td>這回合有新寫的教訓，就提醒 AI 想想能不能改成自動檢查</td><td>提醒</td></tr><tr><td>回覆格式檢查（reply-format-stop）</td><td>回合結束時</td><td>檢查回覆裡的路徑是不是完整、網址格式對不對</td><td>提醒</td></tr><tr><td>提醒次數記錄（reminder-ledger）</td><td>對話開始時</td><td>對話重整時把提醒計數歸零，避免同一句提醒一直重複</td><td>輔助</td></tr><tr><td>對話標題檢查（session-title-stop）</td><td>回合結束時</td><td>對話還沒取標題就提醒補上，方便事後找對話（命令列版用）</td><td>提醒</td></tr><tr><td>技能內容送達（deliver-skill）</td><td>送出問題時</td><td>我點名某個技能時，把技能內容送給另一套 AI 工具（Codex）</td><td>提醒</td></tr></tbody></table></div>
+<h3>4.3 設計 hook 的原則</h3>
+<ul><li><strong>大多做成「提醒」，不做成「擋下」。</strong>hook 自己出錯時一律放行，不能因為提醒程式壞了就卡住工作。</li>
+<li><strong>只有能精準判斷的情況才擋。</strong>例如「要存進別人的修改」這種看得出來的事才擋。</li>
+<li><strong>加新 hook 要有理由和期限。</strong>寫清楚它要改善什麼（例如「路徑寫錯的次數」）、什麼時候檢討，而且要我同意才啟用。</li>
+<li><strong>規則和 hook 的總數有上限。</strong>要加一條，就要先刪掉或合併一條，避免越疊越多。</li>
+<li><strong>hook 不是越多越好。</strong>先寫成規則；同一個錯一直犯，才考慮做成 hook。</li></ul>
+<h3>4.4 設定長什麼樣子</h3>
+<p>hook 寫在工作資料夾裡的 .claude\settings.json。下面是簡化的範例：每次回合結束時，執行一支檢查回覆格式的小程式。</p>
+<pre>{
+  &quot;hooks&quot;: {
+    &quot;Stop&quot;: [
+      { &quot;hooks&quot;: [ { &quot;type&quot;: &quot;command&quot;,
+          &quot;command&quot;: &quot;node harness/hooks/reply-format-stop.mjs&quot;,
+          &quot;timeout&quot;: 10 } ] }
+    ]
+  }
+}</pre>
+<aside class="note">不會寫程式也沒關係：可以直接跟 Claude 說「每次回覆結束時，幫我檢查有沒有用繁體中文」，請它幫你寫 hook，你只要確認它寫了什麼。</aside>
+<h2 id="s5">五、第三層：行政技能與經驗筆記</h2>
+<h3>5.1 技能：把反覆做的事寫成 SOP</h3>
+<p>同一件事做了三次以上，我就請 AI 把流程寫成「技能」。以後只要說一句話，它就照同一套步驟做。重點是每個技能都寫清楚「做到哪裡要停下來交給我」。</p>
+<div class="tw"><table><thead><tr><th>技能</th><th>AI 做什麼</th><th>停在哪裡交給我</th></tr></thead><tbody><tr><td>寫內簽</td><td>讀來信→擬「主旨、說明、擬辦」三段式簽稿→查相關來文字號→在公文系統建立草稿</td><td>附件、會辦、送出由我自己做</td></tr><tr><td>公文歸檔</td><td>讀主辦公文→摘要重點→下載附件→依計畫分類、改名→上傳雲端資料夾→記到索引表</td><td>分類拿不準的列出來問我</td></tr><tr><td>每週公文整理（排程）</td><td>每週固定時間整理一週公文：歸檔、把要參加的活動排進行事曆、發提醒</td><td>第一次跑完我要檢查結果</td></tr></tbody></table></div>
+<h3>5.2 經驗筆記：我糾正過它的事</h3>
+<p>這些都是實際踩過的坑。每次被我糾正，AI 就當場寫一則筆記，包含「我怎麼說」「為什麼」「以後怎麼做」。下面改成通用說法：</p>
+<ul><li><strong>受領人清冊固定用一份雲端試算表範本。</strong>AI 先複製範本，再在線上原地填值。不要下載 Excel 改完再上傳——改一次就多一個檔，還差點蓋掉我手填的姓名。補充保費比例與扣費科目，請跟會計確認。</li>
+<li><strong>同一時段的核銷檔集中放一個資料夾。</strong>不要每場活動都另開資料夾。資料夾名稱寫年月、活動與日期，日期用「-」不用「/」。</li>
+<li><strong>雲端工具搬不動的舊檔，改用瀏覽器搬。</strong>AI 的雲端工具通常只能改它自己建立的檔案。搬之前先比對來源與目標資料夾的分享範圍，免得搬進公開資料夾反而被公開。</li>
+<li><strong>請假公文要存「含批核的簽＋附件＋來文」。</strong>檔名用請假日，例如「公文_0923.pdf」，多天就「公文_0922_0923.pdf」。要不要請假看批核內容：寫「由職參加」才算請假，「公告」「存參」就不用。</li>
+<li><strong>行事曆只放要參加或要繳交的事。</strong>批核為公告、存參、知悉的公文不建行程。</li>
+<li><strong>經費表用學校會計的用語。</strong>用「已核銷、待核銷、結餘、流用」，不要出現「尚未入帳」「預計合計」這種像翻譯的詞。不確定時，用公文或會計系統裡出現過的詞。</li></ul>
+<aside class="note">寫筆記的格式很簡單：一則筆記只記一件事，寫「規則」「為什麼」「以後怎麼做」三段。寫「為什麼」很重要，AI 才能判斷遇到類似但不完全一樣的情況要不要照做。</aside>
+<h2 id="s6">六、知識庫整理：讓 AI 找得到資料</h2>
+<p>要請 AI 幫忙行政，資料得先整理好。資料亂放，AI 要一層一層往下挖，又慢又容易找錯。我的經驗是：不必買新系統，把雲端硬碟照下面六件事整理好，就是一個 AI 找得到的知識庫。</p>
+<h3>6.1 我整理前的情況</h3>
+<ul><li><strong>資料散在三個地方：</strong>公文系統、舊硬碟與網路硬碟（NAS）、雲端硬碟。所以分三段整理：公文、舊資料、雲端。</li>
+<li><strong>資料夾太深：</strong>雲端有三分之一的資料夾超過 6 層，最深 8 層；很多資料夾兩三年沒動過。</li>
+<li><strong>同一份檔案存很多份：</strong>網路硬碟裡抽樣 40 組同名同大小的檔案，39 組內容完全一樣，影片就占了一半空間。</li>
+<li><strong>分享範圍太寬：</strong>最外層資料夾被設成「知道連結的人都能看」，裡面還有個資。</li></ul>
+<h3>6.2 整理知識庫的六件事</h3>
+<div class="tw"><table><thead><tr><th>做法</th><th>具體怎麼做</th></tr></thead><tbody><tr><td>1. 層數要少</td><td>最多 4 層：區塊／計畫／固定子分類／檔案。例如「20.計畫區 › 21.某計畫 › 01.計畫申請與公文 › 檔案」。多包一層的外殼直接拆掉。每個計畫都用同一套子分類：01.計畫申請與公文、02～05（執行、經費、成果等），再加 99.參考資料。</td></tr><tr><td>2. 一個正本</td><td>每份資料只留一個正本：雲端硬碟放正本；網路硬碟放大檔和影片；自己電腦只當收件暫存，整理好就上傳。其他地方要用就放捷徑，不要複製。</td></tr><tr><td>3. 命名規則寫下來</td><td>第一、二層用兩位數編號加句點，以 10、20、30 分段，中間留空號；封存一律放「99.封存」，不在名稱加 old；日期放名稱最後，用 8 碼西元年月日（例如 20261207）；名稱只寫內容、不寫狀態（不寫「最新版」「待改」）；不用底線開頭來排序。</td></tr><tr><td>4. 做一份索引檔</td><td>用一份試算表列出所有資料夾：層級、路徑、日期、網址，再加四欄：用途說明、負責人、敏感度（一般／含個資）、狀態（進行中／長期／封存）。AI 先查索引，就知道去哪找、能不能打開。</td></tr><tr><td>5. 固定進件流程</td><td>新資料一律照同一條路進來：先放電腦收件區 → 分類 → 照規則命名 → 上傳到雲端對應位置 → 比對檔案大小確認上傳成功。這條路可以交給每週排程自動跑。</td></tr><tr><td>6. 只搬不刪</td><td>舊資料整包搬進「99.封存」，只有空資料夾才丟垃圾桶。真的要刪，由自己決定、自己按。</td></tr></tbody></table></div>
+<aside class="note"><strong>另外兩個原則：</strong>分類依「多快會用到」——進行中計畫、長期業務、參考資料、封存；個資只放一個固定資料夾，整理時順便檢查每個資料夾的分享範圍。</aside>
+<h3>6.3 讓 AI 動手整理的安全步驟</h3>
+<ol><li><strong>先只讀不改：</strong>請 AI 盤點現況，存一份「整理前清單」。</li>
+<li><strong>我拍板：</strong>看完盤點結果，由我決定分類方式和要搬的東西。</li>
+<li><strong>計畫核准才動手：</strong>AI 先列出要搬哪些、搬到哪，我同意才執行。</li>
+<li><strong>每一步都記錄：</strong>搬了什麼、從哪裡到哪裡，都寫下來。</li>
+<li><strong>最後比對前後清單：</strong>確認沒有檔案不見。</li></ol>
+<p>我先從自己負責的業務開始整理，對象是我自己和 AI；做順了再擴大到全校共用。</p>
+<h3>6.4 知識庫整理可以直接複製的指令</h3>
+<p><strong>A. 盤點現況（只讀不改）</strong></p>
+<pre>請只讀、不要改任何檔案，盤點＿＿資料夾：列出總共幾層、最深幾層、
+超過 4 層的資料夾、疑似重複的檔案、很久沒動的資料夾，
+以及分享給「知道連結的人」的項目。結果存成一份清單給我看。</pre>
+<p><strong>B. 規劃資料夾骨架與命名規則</strong></p>
+<pre>依盤點結果，幫我規劃最多 4 層的資料夾骨架和命名規則
+（兩位數編號、日期放最後、封存放 99.封存）。
+先列計畫給我看，不要動任何檔案。</pre>
+<p><strong>C. 照計畫整理</strong></p>
+<pre>照我核准的計畫整理。只搬不刪，每搬一批就記錄下來；
+做完比對整理前後的清單，告訴我有沒有檔案不見。</pre>
+<p><strong>D. 建立索引檔</strong></p>
+<pre>幫我建一份索引試算表，列出每個資料夾的層級、路徑、網址、
+用途說明、負責人、敏感度（一般／含個資）、狀態（進行中／長期／封存）。</pre>
+<h2 id="s7">七、想開始的老師：四步驟起步</h2>
+<ol><li><strong>建一個工作資料夾，放一份 CLAUDE.md。</strong>先寫 5 到 8 條就好（範本在下面）。</li>
+<li><strong>AI 做錯時，請它把教訓寫成筆記。</strong>直接說「把剛剛這件事記下來，下次不要再犯」。</li>
+<li><strong>同一件事做三次，請它寫成技能。</strong>說「把這個流程寫成技能，做到送出前停下來給我看」。</li>
+<li><strong>同一個錯一直犯，才考慮 hook。</strong>請 AI 幫你寫，你負責確認它做了什麼。</li></ol>
+<h3>CLAUDE.md 起步範本（可直接複製修改）</h3>
+<pre># 我的 AI 行政助理守則
+
+1. 一律用繁體中文、白話回答；專有名詞第一次出現附英文。
+2. 給我的檔案路徑寫完整，一個路徑一行。
+3. 不簡單的工作先列計畫，等我同意再做；小事直接做，做完告訴我怎麼復原。
+4. 送出、寄信、刪除、分享、付費之前，一定先停下來問我。
+5. 帳號、密碼、驗證碼由我自己輸入，你不要碰。
+6. 說「完成」之前，先確認成品真的存在、打得開、內容正確。
+7. 我糾正你的事，當下寫進「經驗筆記」資料夾，下次開工先讀。
+8. 表格、標題用學校承辦人實際會用的詞。</pre>
+<h3>不想自己寫？請 AI 幫你建立 AGENTS.md</h3>
+<p>規則檔不用自己從零寫。把下面的指令複製貼給 AI，底線「＿＿」換成你的情況。每一句都要求 AI「先給我看、我同意才存檔」，這樣規則永遠是你決定的。</p>
+<p><strong>① 建立第一份規則檔（第一次用時）</strong></p>
+<pre>請在這個資料夾建立一份 AGENTS.md，當作你以後的工作守則。
+先問我 5 個問題來了解我：我的職務、常做哪些行政工作、
+哪些動作一定要先問我、檔案習慣放哪裡、我希望你怎麼說話。
+再依我的回答寫出 8 條以內的規則，用繁體中文白話寫，
+每條附一句「為什麼」。寫好先給我看，我同意才存檔。</pre>
+<p><strong>② 讓 Claude 也讀到同一份規則</strong></p>
+<pre>請再建立一個 CLAUDE.md，內容只寫一行 @AGENTS.md，
+讓 Claude 開工時也會讀 AGENTS.md 的規則。</pre>
+<p><strong>③ AI 做錯時，把教訓變成規則</strong></p>
+<pre>你剛剛＿＿（例如：自己改了檔名／沒問我就寄出）做錯了。
+請把這件事寫成一條規則加進 AGENTS.md，寫清楚：規則、為什麼、
+以後遇到類似情況怎麼做。先告訴我要改哪裡，我同意再改。</pre>
+<p><strong>④ 一段工作做完，整理這次學到的事</strong></p>
+<pre>請回顧這次對話中我糾正你、或我特別交代的地方，
+整理成可以加進 AGENTS.md 的規則草稿，
+已經有的就不要重複。先列給我看，先不要改檔。</pre>
+<p><strong>⑤ 每隔一段時間，幫規則檔健檢</strong></p>
+<pre>請檢查 AGENTS.md：有沒有重複、互相矛盾、寫得太長、
+或已經用不到的規則？列出建議刪改的地方和理由，先不要改檔。</pre>
+<p><strong>⑥ 同一件事做很多次，寫成技能</strong></p>
+<pre>我每週都要＿＿（例如：整理公文歸檔），
+請把剛剛的做法寫成一個技能（skill），寫清楚步驟、需要的資料，
+以及做到哪一步要停下來交給我。先給我看，我同意才存檔。</pre>
+<p><strong>⑦ 需要自動提醒時，請 AI 設定 hook</strong></p>
+<pre>我希望每次你回覆結束時，自動檢查有沒有用繁體中文。
+請幫我設定一個 hook，先說明它會做什麼、放在哪個檔案、
+出錯時會不會卡住工作，我同意再設定。</pre>
+<aside class="note"><strong>三個小訣竅：</strong>一次只加一條規則，用幾天確認有效再加下一條；規則要寫「為什麼」，AI 才會舉一反三；規則檔超過一頁就請 AI 健檢（指令⑤），太長它反而讀不進去。</aside>
+<h2 id="s8">八、安全與隱私提醒</h2>
+<ul><li><strong>學生與同事的個資盡量不給 AI。</strong>需要時先去識別化（例如用座號代替姓名）。</li>
+<li><strong>帳號密碼自己輸入。</strong>讓 AI 在你已登入的瀏覽器裡操作，而不是把密碼告訴它。</li>
+<li><strong>「送出」那一下永遠是你按。</strong>公文送出、寄信、刪檔、分享連結都一樣。</li>
+<li><strong>分享前先檢查。</strong>我分享規則或成品之前，會先用掃描程式檢查有沒有姓名、帳號、網址；掃描抓不到的（例如 Word 檔的作者欄、照片的拍攝資訊）再自己看一遍。</li>
+<li><strong>確認計費方式。</strong>用個人或學校訂閱登入，和用 API 金鑰按用量計費是兩回事，開始前先弄清楚。</li></ul>
+<h2 id="s9">附錄：名詞小辭典</h2>
+<div class="tw"><table><thead><tr><th>名詞</th><th>白話解釋</th></tr></thead><tbody><tr><td>Claude</td><td>Anthropic 公司的 AI 助理；我用桌面版的「程式碼」分頁，它可以讀寫電腦裡的檔案</td></tr><tr><td>CLAUDE.md／AGENTS.md</td><td>放在資料夾裡、給 AI 讀的工作守則</td></tr><tr><td>hook（掛鉤）</td><td>在固定時間點自動執行的小程式，用來提醒或把關</td></tr><tr><td>技能（skill）</td><td>寫好的標準作業程序，說一句話 AI 就照著做</td></tr><tr><td>經驗筆記（記憶）</td><td>AI 被糾正後寫下的教訓，下次開工會先讀</td></tr><tr><td>harness（工作框架）</td><td>上面這些東西的總稱：規則＋提醒＋技能＋筆記，讓 AI 照你的方式工作</td></tr><tr><td>連接工具（connector）</td><td>讓 AI 能讀寫 Google 雲端硬碟、試算表、行事曆的授權連線</td></tr><tr><td>子代理（subagent）</td><td>AI 派出去做粗活的小幫手，通常用較便宜的模型</td></tr></tbody></table></div>
+</main>
+<footer>本頁與 Word 版內容相同。原始檔見 <a href="https://github.com/bai-collab/llm_teach">GitHub：bai-collab/llm_teach</a>。</footer>
+</body>
+</html>
