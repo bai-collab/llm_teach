@@ -43,14 +43,14 @@ footer{max-width:880px;margin:16px auto 0;font-size:.85rem;color:var(--chalk-dim
 </style>
 </head>
 <body>
-<nav class="top"><a href="../../../">← 回課程地圖</a>　｜　<a href="../">看動畫：用 AI 處理學校行政</a>　｜　<a href="../ai-admin-rules-share.docx?v=3" download>下載 Word 版</a></nav>
+<nav class="top"><a href="../../../">← 回課程地圖</a>　｜　<a href="../">看動畫：用 AI 處理學校行政</a>　｜　<a href="../ai-admin-rules-share.docx?v=4" download>下載 Word 版</a></nav>
 <main class="board">
 <h1>用 AI 協助學校行政</h1>
 <p class="sub">我的規則與做法（分享版）</p>
 
 <section class="use" aria-labelledby="use-h">
 <h2 id="use-h">老師怎麼用這一頁</h2>
-<p>把下面這段指令複製給 AI（建議用 Claude 桌面版的「程式碼」分頁或 Claude Code，AI 才能直接在你的資料夾存檔）：</p>
+<p>把下面這段指令複製給 AI。用哪一家都可以；能直接讀寫電腦檔案的 AI 工具（例如 Claude Code、Codex、Gemini CLI）可以幫你把檔案存好。</p>
 <pre>請讀這個網頁：https://bai-collab.github.io/llm_teach/animations/admin-ai-papercut/rules-share/
 參考第三章的規則、第七章的起步範本和「請 AI 幫你建立 AGENTS.md」那一節，幫我建立我的第一份規則檔 AGENTS.md。
 
@@ -59,8 +59,9 @@ footer{max-width:880px;margin:16px auto 0;font-size:.85rem;color:var(--chalk-dim
 2. 一次只問我一個問題，總共不超過 6 題，了解我的職務、常做的工作、哪些動作一定要先問我、檔案放哪、希望你怎麼說話。
 3. 網頁裡的例子是別人的習慣，只當參考，不要直接照抄，要依我的回答來寫。
 4. 規則不超過 8 條，用繁體中文白話寫，每條附一句「為什麼」。
-5. 寫好先給我看，我同意才存檔。存在目前的工作資料夾，檔名 AGENTS.md，再建一個 CLAUDE.md，內容只寫一行 @AGENTS.md。</pre>
-<p>用一般聊天視窗（無法存檔）時，把第 5 點換成：「寫好先給我看，我同意後，把完整內容放在一個區塊裡讓我複製。」</p>
+5. 寫好先給我看，我同意才存檔。存在目前的工作資料夾，檔名 AGENTS.md。
+6. 如果你開工時不會自動讀 AGENTS.md，告訴我你會讀哪個檔，經我同意後建立那個檔，內容只寫「請先讀同資料夾的 AGENTS.md」。</pre>
+<p>用一般聊天視窗（ChatGPT、Gemini、Claude 網頁版等，無法存檔）時，把第 5、6 點換成：「寫好先給我看，我同意後，把完整內容放在一個區塊裡讓我複製，並告訴我要貼到哪裡（例如自訂指令或專案說明）。」</p>
 </section>
 
 <h2 id="s1">一、這份文件在講什麼</h2>
@@ -108,7 +109,7 @@ footer{max-width:880px;margin:16px auto 0;font-size:.85rem;color:var(--chalk-dim
     ]
   }
 }</pre>
-<aside class="note">不會寫程式也沒關係：可以直接跟 Claude 說「每次回覆結束時，幫我檢查有沒有用繁體中文」，請它幫你寫 hook，你只要確認它寫了什麼。</aside>
+<aside class="note">不會寫程式也沒關係：可以直接跟 AI 說「每次回覆結束時，幫我檢查有沒有用繁體中文」，請它幫你寫 hook，你只要確認它寫了什麼。</aside>
 <h2 id="s5">五、第三層：行政技能與經驗筆記</h2>
 <h3>5.1 技能：把反覆做的事寫成 SOP</h3>
 <p>同一件事做了三次以上，我就請 AI 把流程寫成「技能」。以後只要說一句話，它就照同一套步驟做。重點是每個技能都寫清楚「做到哪裡要停下來交給我」。</p>
@@ -155,11 +156,11 @@ footer{max-width:880px;margin:16px auto 0;font-size:.85rem;color:var(--chalk-dim
 <pre>幫我建一份索引試算表，列出每個資料夾的層級、路徑、網址、
 用途說明、負責人、敏感度（一般／含個資）、狀態（進行中／長期／封存）。</pre>
 <h2 id="s7">七、想開始的老師：四步驟起步</h2>
-<ol><li><strong>建一個工作資料夾，放一份 CLAUDE.md。</strong>先寫 5 到 8 條就好（範本在下面）。</li>
+<ol><li><strong>建一個工作資料夾，放一份 AGENTS.md。</strong>先寫 5 到 8 條就好（範本在下面）。不同 AI 工具要讀的檔名不一樣，見下面的對照表。</li>
 <li><strong>AI 做錯時，請它把教訓寫成筆記。</strong>直接說「把剛剛這件事記下來，下次不要再犯」。</li>
 <li><strong>同一件事做三次，請它寫成技能。</strong>說「把這個流程寫成技能，做到送出前停下來給我看」。</li>
 <li><strong>同一個錯一直犯，才考慮 hook。</strong>請 AI 幫你寫，你負責確認它做了什麼。</li></ol>
-<h3>CLAUDE.md 起步範本（可直接複製修改）</h3>
+<h3>AGENTS.md 起步範本（可直接複製修改）</h3>
 <pre># 我的 AI 行政助理守則
 
 1. 一律用繁體中文、白話回答；專有名詞第一次出現附英文。
@@ -170,6 +171,10 @@ footer{max-width:880px;margin:16px auto 0;font-size:.85rem;color:var(--chalk-dim
 6. 說「完成」之前，先確認成品真的存在、打得開、內容正確。
 7. 我糾正你的事，當下寫進「經驗筆記」資料夾，下次開工先讀。
 8. 表格、標題用學校承辦人實際會用的詞。</pre>
+<h3>不同 AI 工具讀哪個檔</h3>
+<p>我的建議是：規則一律寫在 AGENTS.md，這是很多 AI 工具共用的檔名。工具不會自動讀它時，再另外放一個「轉介檔」，裡面只寫一句「請先讀同資料夾的 AGENTS.md」。這樣換工具也不用重寫規則。</p>
+<div class="tw"><table><thead><tr><th>你用的工具</th><th>怎麼讓它讀到規則</th></tr></thead><tbody><tr><td>Codex 等支援 AGENTS.md 的工具</td><td>直接讀 AGENTS.md，不用另外建檔</td></tr><tr><td>Claude Code、Claude 桌面版「程式碼」分頁</td><td>另建 CLAUDE.md，只寫一行 @AGENTS.md</td></tr><tr><td>Gemini CLI</td><td>另建 GEMINI.md，寫「請先讀同資料夾的 AGENTS.md」</td></tr><tr><td>其他會讀寫檔案的 AI 工具</td><td>請 AI 自己說明它開工會讀哪個檔，再照同樣方式轉介</td></tr><tr><td>一般聊天視窗（ChatGPT、Gemini、Claude 網頁版）</td><td>沒有資料夾可讀。把規則貼到「自訂指令」或「專案說明」，或每次開新對話先貼上</td></tr></tbody></table></div>
+<aside class="note">各家工具的檔名可能會改版調整，不確定時直接問你用的 AI：「你開工時會自動讀哪個規則檔？」</aside>
 <h3>不想自己寫？請 AI 幫你建立 AGENTS.md</h3>
 <p>規則檔不用自己從零寫。把下面的指令複製貼給 AI，底線「＿＿」換成你的情況。每一句都要求 AI「先給我看、我同意才存檔」，這樣規則永遠是你決定的。</p>
 <p><strong>① 建立第一份規則檔（第一次用時）</strong></p>
@@ -178,9 +183,10 @@ footer{max-width:880px;margin:16px auto 0;font-size:.85rem;color:var(--chalk-dim
 哪些動作一定要先問我、檔案習慣放哪裡、我希望你怎麼說話。
 再依我的回答寫出 8 條以內的規則，用繁體中文白話寫，
 每條附一句「為什麼」。寫好先給我看，我同意才存檔。</pre>
-<p><strong>② 讓 Claude 也讀到同一份規則</strong></p>
-<pre>請再建立一個 CLAUDE.md，內容只寫一行 @AGENTS.md，
-讓 Claude 開工時也會讀 AGENTS.md 的規則。</pre>
+<p><strong>② 讓你用的 AI 工具一定讀得到這份規則</strong></p>
+<pre>你是哪一套 AI 工具？如果你開工時不會自動讀 AGENTS.md，
+請另外建立你自己會讀的那個檔案（例如 Claude 用 CLAUDE.md），
+內容只寫「請先讀同資料夾的 AGENTS.md」。先告訴我你要建哪個檔。</pre>
 <p><strong>③ AI 做錯時，把教訓變成規則</strong></p>
 <pre>你剛剛＿＿（例如：自己改了檔名／沒問我就寄出）做錯了。
 請把這件事寫成一條規則加進 AGENTS.md，寫清楚：規則、為什麼、
@@ -208,7 +214,7 @@ footer{max-width:880px;margin:16px auto 0;font-size:.85rem;color:var(--chalk-dim
 <li><strong>分享前先檢查。</strong>我分享規則或成品之前，會先用掃描程式檢查有沒有姓名、帳號、網址；掃描抓不到的（例如 Word 檔的作者欄、照片的拍攝資訊）再自己看一遍。</li>
 <li><strong>確認計費方式。</strong>用個人或學校訂閱登入，和用 API 金鑰按用量計費是兩回事，開始前先弄清楚。</li></ul>
 <h2 id="s9">附錄：名詞小辭典</h2>
-<div class="tw"><table><thead><tr><th>名詞</th><th>白話解釋</th></tr></thead><tbody><tr><td>Claude</td><td>Anthropic 公司的 AI 助理；我用桌面版的「程式碼」分頁，它可以讀寫電腦裡的檔案</td></tr><tr><td>CLAUDE.md／AGENTS.md</td><td>放在資料夾裡、給 AI 讀的工作守則</td></tr><tr><td>hook（掛鉤）</td><td>在固定時間點自動執行的小程式，用來提醒或把關</td></tr><tr><td>技能（skill）</td><td>寫好的標準作業程序，說一句話 AI 就照著做</td></tr><tr><td>經驗筆記（記憶）</td><td>AI 被糾正後寫下的教訓，下次開工會先讀</td></tr><tr><td>harness（工作框架）</td><td>上面這些東西的總稱：規則＋提醒＋技能＋筆記，讓 AI 照你的方式工作</td></tr><tr><td>連接工具（connector）</td><td>讓 AI 能讀寫 Google 雲端硬碟、試算表、行事曆的授權連線</td></tr><tr><td>子代理（subagent）</td><td>AI 派出去做粗活的小幫手，通常用較便宜的模型</td></tr></tbody></table></div>
+<div class="tw"><table><thead><tr><th>名詞</th><th>白話解釋</th></tr></thead><tbody><tr><td>Claude</td><td>Anthropic 公司的 AI 助理；我用桌面版的「程式碼」分頁，它可以讀寫電腦裡的檔案</td></tr><tr><td>AGENTS.md／CLAUDE.md</td><td>放在資料夾裡、給 AI 讀的工作守則；AGENTS.md 是多家工具共用的檔名，CLAUDE.md 是 Claude 專用</td></tr><tr><td>hook（掛鉤）</td><td>在固定時間點自動執行的小程式，用來提醒或把關</td></tr><tr><td>技能（skill）</td><td>寫好的標準作業程序，說一句話 AI 就照著做</td></tr><tr><td>經驗筆記（記憶）</td><td>AI 被糾正後寫下的教訓，下次開工會先讀</td></tr><tr><td>harness（工作框架）</td><td>上面這些東西的總稱：規則＋提醒＋技能＋筆記，讓 AI 照你的方式工作</td></tr><tr><td>連接工具（connector）</td><td>讓 AI 能讀寫 Google 雲端硬碟、試算表、行事曆的授權連線</td></tr><tr><td>子代理（subagent）</td><td>AI 派出去做粗活的小幫手，通常用較便宜的模型</td></tr></tbody></table></div>
 </main>
 <footer>本頁與 Word 版內容相同。原始檔見 <a href="https://github.com/bai-collab/llm_teach">GitHub：bai-collab/llm_teach</a>。</footer>
 </body>
