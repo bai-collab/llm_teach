@@ -40,7 +40,7 @@
 | 1 | [老師當導演](https://bai-collab.github.io/llm_teach/animations/teacher-as-director/)：AI 五種角色與備課流程 | 動畫 123 秒 |
 | 2 | [教師儀表板導覽](https://bai-collab.github.io/llm_teach/animations/teacher-dashboard/)：看懂全班作答，再請 AI 分析 | 動畫 60 秒 |
 | 3 | [闖關教材製作](https://bai-collab.github.io/llm_teach/animations/quest-material/)：用 Claude Code 做出 2D＋3D 關卡 | 動畫 92 秒 |
-| 4 | [用 AI 處理學校行政](https://bai-collab.github.io/llm_teach/animations/admin-ai-papercut/)：五天 72 個對話整理出的四種作法；附 [我的規則與做法（分享版）](https://bai-collab.github.io/llm_teach/animations/admin-ai-papercut/ai-admin-rules-share.docx?v=4)（[網頁版](https://bai-collab.github.io/llm_teach/animations/admin-ai-papercut/rules-share/)，可直接貼網址給 AI）：工作守則、hook、行政技能與經驗筆記、知識庫整理六件事，附請 AI 建立 AGENTS.md 的指令 | 動畫 169 秒（剪紙風）＋Word 文件 |
+| 4 | [用 AI 處理學校行政](https://bai-collab.github.io/llm_teach/animations/admin-ai-papercut/)：五天 72 個對話整理出的四種作法；附 [我的規則與做法（分享版）](https://bai-collab.github.io/llm_teach/animations/admin-ai-papercut/ai-admin-rules-share.docx?v=5)（[網頁版](https://bai-collab.github.io/llm_teach/animations/admin-ai-papercut/rules-share/)，可直接貼網址給 AI）：工作守則、hook、行政技能與經驗筆記、知識庫整理六件事，附請 AI 建立 AGENTS.md 的指令 | 動畫 169 秒（剪紙風）＋Word 文件 |
 | 5 | [學校行政知識庫怎麼建](https://bai-collab.github.io/llm_teach/animations/school-admin-kb/)：從公文、舊資料、雲端三段整理經驗學到的六件事 | 動畫 149 秒（剪紙風） |
 | 6 | [大膽用 AI，但先備份、寫交接單](https://bai-collab.github.io/llm_teach/animations/ai-backup-handoff/)：沒有退路 vs 有退路的對照，加上交接單怎麼寫 | 動畫 150 秒（剪紙風） |
 
