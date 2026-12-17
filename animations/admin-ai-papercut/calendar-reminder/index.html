@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>公文提醒日曆：讓 AI 排公文待辦、大家都看得到</title>
+<meta name="description" content="學校用 Google 日曆另開一個「公文提醒」日曆，只讓 AI 帳號寫入，老師訂閱查看，組長確認後再搬到主行事曆。含設定步驟、權限、訂閱方式與安全提醒。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=LXGW+WenKai+TC:wght@400;700&family=Noto+Sans+TC:wght@400;700&display=swap">
+<style>
+/* 和課程首頁同一套黑板外觀；內容是純文字結構，AI 用網址就能讀 */
+:root{
+  --board:#23392f; --board-deep:#1a2b23; --frame:#6e4c31;
+  --chalk:#efe9d8; --chalk-dim:#b6bfb2; --yellow:#f2c14e; --blue:#7fb6d9; --green:#8fd18a;
+  --font-chalk:"LXGW WenKai TC","Kaiti TC","DFKai-SB","BiauKai",serif;
+  --font-body:"Noto Sans TC","Microsoft JhengHei","PingFang TC",sans-serif;
+  color-scheme:dark;
+}
+html,body{background:var(--board-deep);color:var(--chalk)}
+body{margin:0;font-family:var(--font-body);line-height:1.75;padding:28px 16px 48px}
+.board{max-width:880px;margin:0 auto;background:var(--board);border:14px solid var(--frame);border-radius:6px;box-shadow:inset 0 0 60px rgba(0,0,0,.4);padding:28px clamp(18px,4vw,44px);box-sizing:border-box}
+nav.top{max-width:880px;margin:0 auto 12px;font-size:.92rem}
+nav.top a,a{color:var(--yellow)}
+h1{font-family:var(--font-chalk);font-size:clamp(1.9rem,5vw,2.6rem);margin:0;line-height:1.3}
+.sub{margin:4px 0 0;color:var(--chalk-dim);font-size:1.1rem}
+h2{font-family:var(--font-chalk);font-size:1.6rem;color:var(--yellow);margin:2.2em 0 .5em;padding-bottom:4px;border-bottom:2px dashed rgba(242,193,78,.35)}
+h3{font-family:var(--font-chalk);font-size:1.25rem;color:var(--blue);margin:1.5em 0 .4em}
+p,li{max-width:70ch}
+ul,ol{padding-left:1.4em}
+li{margin:.3em 0}
+strong{color:#fff3cf}
+pre{background:rgba(0,0,0,.28);border:1px solid rgba(239,233,216,.18);border-radius:8px;padding:12px 14px;white-space:pre-wrap;word-break:break-word;font-family:Consolas,"Noto Sans TC",monospace;font-size:.95rem;line-height:1.6}
+.note{border-left:4px solid var(--green);background:rgba(143,209,138,.1);padding:10px 14px;border-radius:0 8px 8px 0;margin:14px 0}
+.tw{overflow-x:auto;margin:12px 0}
+table{border-collapse:collapse;width:100%;font-size:.95rem;min-width:520px}
+th,td{border:1px solid rgba(239,233,216,.25);padding:8px 10px;text-align:left;vertical-align:top}
+th{background:rgba(127,182,217,.18);white-space:nowrap}
+.use{border:2px solid var(--yellow);border-radius:12px;padding:14px 18px;margin:22px 0 6px;background:rgba(242,193,78,.08)}
+.use h2{margin:0 0 6px;border:0;font-size:1.35rem}
+.toc{columns:2 240px;font-size:.95rem;margin:10px 0 0}
+footer{max-width:880px;margin:16px auto 0;font-size:.85rem;color:var(--chalk-dim)}
+</style>
+</head>
+<body>
+<nav class="top"><a href="../../../">← 回課程地圖</a>　｜　<a href="../rules-share/">用 AI 協助學校行政：規則與做法</a></nav>
+<main class="board">
+<h1>公文提醒日曆</h1>
+<p class="sub">讓 AI 把公文待辦排進日曆，大家都看得到</p>
+
+<aside class="note"><strong>一句話結論：</strong>另外開一個「公文提醒」日曆，只讓 AI 用的帳號寫進去，其他老師訂閱來看；組長確認沒問題的，再搬到學校主行事曆。AI 寫錯也不會弄亂正式行程。</aside>
+
+<h2 id="s1">一、為什麼要另開一個日曆</h2>
+<ul><li><strong>正式行程不會被弄亂。</strong>AI 只能寫在「公文提醒」日曆，碰不到學校主行事曆。就算它把日期抓錯，錯的也只是提醒，不是全校看的正式行程。</li>
+<li><strong>大家一樣看得到。</strong>老師訂閱這個日曆後，它會和自己的行事曆疊在一起顯示，公文什麼時候要做什麼，一眼就知道。</li>
+<li><strong>最後由人把關。</strong>組長看過、確認沒問題，才搬到主行事曆。這和規範裡「做完先自我檢查，最後由人確認」是同一個精神。</li></ul>
+
+<h2 id="s2">二、先做兩步：建日曆、給權限</h2>
+<p>下面的按鈕名稱是 2026 年 12 月對照 Google 官方說明寫的。Google 改版時名稱可能會變，畫面上找不到時，看最後一節「查證來源」的官方說明。</p>
+<h3>第 1 步：用學校的 Google 帳號新建一個日曆</h3>
+<ol><li>用<strong>學校的 Google 帳號</strong>登入，在電腦上打開 Google 日曆。</li>
+<li>在左側「其他日曆」旁邊，點<strong>＋</strong>，再點<strong>「建立新日曆」</strong>。</li>
+<li>名稱填「公文提醒」，說明可以寫「AI 依公文建立的待辦，確認後由組長搬到主行事曆」，時區選台北。</li>
+<li>點<strong>「建立日曆」</strong>。</li></ol>
+<aside class="note">用學校帳號建立，日曆才屬於學校。如果用個人帳號建，人一調走，日曆就跟著走。這和規範底線「公文相關的檔案只存在學校的雲端」是同一個道理。</aside>
+
+<h3>第 2 步：在共用設定裡給權限</h3>
+<ol><li>在左側「我的日曆」找到「公文提醒」，點右邊的<strong>「更多」</strong>圖示（三個點），再點<strong>「設定和共用」</strong>。</li>
+<li>找到<strong>「與特定使用者共用日曆」</strong>（新版畫面可能叫「共用對象」），點<strong>「新增邀請對象」</strong>（新版可能叫「新增使用者和群組」）。</li>
+<li>依下表輸入帳號、選權限，點<strong>「傳送」</strong>。</li></ol>
+<div class="tw"><table><thead><tr><th>給誰</th><th>選哪個權限</th><th>為什麼</th></tr></thead><tbody>
+<tr><td>AI 用的那個帳號</td><td>「變更活動 (私人活動僅顯示有空/忙碌資訊)」</td><td>能新增、修改活動就夠了。<strong>不要</strong>選「進行變更並管理共用設定」，那會讓 AI 能把日曆再分享給別人，甚至刪掉整個日曆。</td></tr>
+<tr><td>其他老師</td><td>「查看活動詳細資料」</td><td>看得到活動名稱、時間和說明，但不能改。</td></tr>
+<tr><td>組長（負責搬到主行事曆的人）</td><td>「變更活動及查看活動詳細資料」</td><td>要能修改、整理這個日曆裡的活動。日曆擁有者本人就不用另外加。</td></tr></tbody></table></div>
+<aside class="note"><strong>全校老師都要看時：</strong>不必一個一個加。在同一頁的「活動的存取權限」勾選「與（學校名稱）共用」，旁邊選能查看詳細資料的層級即可。這個選項要學校的 Google 管理員有開放才會出現，選項的確切文字我沒有逐字查證到，以畫面為準。<strong>不要</strong>勾「公開這個日曆」，公文提醒只給校內看。</aside>
+
+<h2 id="s3">三、老師怎麼訂閱</h2>
+<p>兩種方法擇一，老師做一次就好：</p>
+<ul><li><strong>點信裡的連結：</strong>被加入共用的老師會收到一封通知信，點信裡的「新增至日曆」，再點「新增日曆」，它就會出現在左側「其他日曆」。</li>
+<li><strong>貼日曆 ID：</strong>組長到「公文提醒」的「設定和共用」，在「整合日曆」那一區複製「日曆 ID」，貼在群組或公告裡。老師在左側「其他日曆」旁點<strong>＋</strong> →<strong>「訂閱日曆」</strong>，貼上日曆 ID，按 Enter。</li></ul>
+<aside class="note">用「與學校共用」而沒有個別加人時，老師不會收到通知信，就用第二種方法。「整合日曆」這個區塊名稱出自 Google Workspace 管理員說明，一般使用者說明沒有寫到，畫面上找不到時就在設定頁往下找「日曆 ID」。</aside>
+
+<h2 id="s4">四、AI 怎麼寫進去</h2>
+<p>AI 用自己的帳號，透過日曆連接工具（connector）寫入，只寫「公文提醒」這一個日曆。每筆活動照規範底線的公文四欄記：</p>
+<div class="tw"><table><thead><tr><th>欄位</th><th>寫在活動的哪裡</th><th>例子</th></tr></thead><tbody>
+<tr><td>日期、截止日</td><td>活動日期；截止日當天建一筆「[截止]」活動</td><td>[截止] 繳交校外教學計畫</td></tr>
+<tr><td>負責人</td><td>活動說明第一行</td><td>負責：教務處 某組</td></tr>
+<tr><td>每年是否重複</td><td>活動說明第二行</td><td>每年重複：是（每年 3 月）</td></tr>
+<tr><td>公文出處</td><td>活動說明最後，附學校雲端資料夾裡的公文檔連結</td><td>公文檔：（學校雲端連結）</td></tr></tbody></table></div>
+<p>可以直接複製給 AI 的指令：</p>
+<pre>請讀這份公文，把要做的事建到 Google 日曆的「公文提醒」日曆，不要寫到其他日曆。
+1. 只建要參加或要繳交的事；批核是公告、存參、知悉的不用建。
+2. 每筆寫日期、截止日、負責人、每年是否重複，說明最後附公文在學校雲端的連結。
+3. 不要邀請任何人、不要寄通知、不要改日曆的共用設定。
+4. 學生和同事的個資不要寫進活動。
+5. 先列出你要建的活動給我看，我同意再建；建好後讀回日曆，確認真的有建、日期正確。</pre>
+
+<h2 id="s5">五、組長怎麼把確認過的搬到主行事曆</h2>
+<ol><li>每週固定一個時間，打開「公文提醒」日曆，逐筆對照公文：日期、截止日、負責人對不對。</li>
+<li>要放進學校主行事曆的，打開那筆活動，點編輯（鉛筆圖示），在日曆選單把「公文提醒」改成學校主行事曆，再按「儲存」。</li>
+<li>如果選單換不了日曆，就用活動選單裡的複製功能，在主行事曆建一份，再把「公文提醒」裡那筆刪掉或標註「已搬」。</li></ol>
+<aside class="note">第 2、3 步的按鈕名稱我沒有在官方說明裡查到逐字寫法，以畫面為準。組長本人要對學校主行事曆有修改權限才搬得過去。AI 不做這一步。</aside>
+
+<h2 id="s6">六、安全提醒（和規範底線一致）</h2>
+<ul><li><strong>AI 只寫「公文提醒」，不碰主行事曆。</strong>主行事曆不給 AI 帳號任何修改權限。</li>
+<li><strong>AI 不按送出。</strong>公文送出、寄信、邀請別人、改共用設定，最後一下都由人來按。</li>
+<li><strong>檔案存在學校雲端。</strong>活動裡附的公文連結，指向學校雲端資料夾，不放個人帳號的檔案。</li>
+<li><strong>登入由人自己來。</strong>AI 帳號的密碼和驗證碼由負責的老師自己輸入，不交給 AI。</li>
+<li><strong>個資先去識別。</strong>活動標題和說明不寫學生或同事的姓名、電話。</li>
+<li><strong>不公開。</strong>日曆只在校內共用，不勾「公開這個日曆」。</li></ul>
+
+<h2 id="s7">七、第一次推行的建議</h2>
+<p>先找校長和主任一起看，最好現場拿一份真的公文跑一次：AI 讀公文、在「公文提醒」建活動、老師的日曆上出現提醒、組長確認後搬到主行事曆。看過整個流程跑通，比講解更容易取得支持。</p>
+
+<h2 id="s8">查證來源</h2>
+<p>按鈕與權限名稱於 2026-12-17 對照下列 Google 官方說明：</p>
+<ul><li><a href="https://support.google.com/calendar/answer/37082?hl=zh-Hant">Google 日曆說明：共用日曆</a>（權限五個選項的名稱、「新增使用者和群組」、「活動的存取權限」）</li>
+<li><a href="https://support.google.com/calendar/answer/15716974">Google 日曆說明：選擇其他人可以對日曆做什麼</a>（各權限能做什麼）</li>
+<li><a href="https://knowledge.workspace.google.com/admin/calendar/create-and-share-a-group-calendar?hl=zh-tw">Google Workspace 管理員說明：建立及共用群組日曆</a>（「建立新日曆」、「設定和共用」、「整合日曆」、「訂閱日曆」）</li></ul>
+</main>
+<footer>原始檔見 <a href="https://github.com/bai-collab/llm_teach">GitHub：bai-collab/llm_teach</a>。</footer>
+</body>
+</html>
